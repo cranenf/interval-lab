@@ -578,9 +578,10 @@
       if (S.zoom > 1) {
         zl.style.cssText = 'position:absolute;inset:0;zoom:' + S.zoom;
       } else {
+        /* 缩小时把整层缩小并居中：left/top 会被 zoom 一起缩放，所以要除以 zoom 补偿 */
         var zw = canvas.clientWidth, zh = canvas.clientHeight;
-        zl.style.cssText = 'position:absolute;left:' + Math.round(zw * (1 - S.zoom) / 2) + 'px;top:' +
-          Math.round(zh * (1 - S.zoom) / 2) + 'px;width:' + zw + 'px;height:' + zh + 'px;zoom:' + S.zoom;
+        zl.style.cssText = 'position:absolute;left:' + Math.round(zw * (1 - S.zoom) / (2 * S.zoom)) + 'px;top:' +
+          Math.round(zh * (1 - S.zoom) / (2 * S.zoom)) + 'px;width:' + zw + 'px;height:' + zh + 'px;zoom:' + S.zoom;
       }
       var kids = [].slice.call(canvas.children);
       canvas.appendChild(zl);
