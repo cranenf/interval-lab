@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="intro-body">
+
+<main class="intro">
+
+  <section class="scene on" id="scene1">
+    <div class="scene-inner">
+      <div class="kicker">计算机课程 · 期末项目</div>
+      <h1>区间操作实验室</h1>
+      <p class="lead">数据结构是信息学中非常重要的组成部分，使用恰当的数据结构可以很好地节省时间和空间。<br>接下来，这个网站会用可视化的方式，带您认识那些经典的、用来维护区间的数据结构。</p>
+      <div class="scene-actions">
+        <button class="bigbtn" id="go1">开始<span class="arw">→</span></button>
+      </div>
+      <div class="hint">按 Enter 也可以</div>
+    </div>
+  </section>
+
+  <section class="scene" id="scene2">
+    <div class="scene-inner">
+      <div class="kicker">先看一个情景</div>
+      <h1>一个班有平均分，<br>一排班就有了“区间”</h1>
+      <p class="lead">期末考完，年级里 <b>n 个班</b>各有一个平均分。老师想知道：“第 2 班到第 5 班，哪一班考得最好？”<br>把班级按次序排成一排，这个问题就变成了<b>区间最大值</b>：给定一段下标，求这段里的最大数。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell hot"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell hot"><span class="sv">91</span><span class="si">3</span></div>
+          <div class="scell hot"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell hot"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>查询第 2–5 班</span></div>
+        </div>
+        <div class="cap">答案 91 —— 但如果要问十万次，还这么扫吗？</div>
+      </div>
+
+      <p class="lead small">一眼就能看出来是 91。真的扫一遍也不慢——可如果这样的询问有十万次，班级的平均分还会因为加分政策变动呢？</p>
+
+      <div class="scene-actions">
+        <button class="bigbtn" id="go2">看起来不难？我们来看看如何解决<span class="arw">→</span></button>
+        <button class="linkbtn" id="back">← 重看介绍</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  var s1 = document.getElementById('scene1');
+  var s2 = document.getElementById('scene2');
+  function show(target) {
+    [s1, s2].forEach(function (s) { s.classList.toggle('on', s === target); });
+    if (target === s2) document.title = '情景 · 区间操作实验室';
+    else document.title = '区间操作实验室';
+  }
+  document.getElementById('go1').addEventListener('click', function () { show(s2); });
+  document.getElementById('back').addEventListener('click', function () { show(s1); });
+  document.getElementById('go2').addEventListener('click', function () { location.href = 'demo.html?l=a1'; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (s1.classList.contains('on')) { e.preventDefault(); show(s2); }
+    else { e.preventDefault(); location.href = 'demo.html?l=a1'; }
+  });
+})();
+</script>
+</body>
+</html>

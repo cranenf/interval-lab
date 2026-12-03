@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>关于 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager"><a href="index.html">首页</a><a href="matrix.html">矩阵</a><a href="about.html">关于</a></div>
+</div>
+<div class="wrap">
+  <h1 class="h2" style="margin-top:0">关于这个项目</h1>
+  <p class="sub2">计算机课程期末作业：用可视化讲清「结构为什么能用」。</p>
+  <div class="prose">
+    <h3>它想解决的问题</h3>
+    <p>算法动画通常只演示「执行过程」，看完记住了动作，却不知道换个题为什么就不行。这个项目反过来：先给一道题，再给一组能解它的结构，让它们在同样的输入上跑，用<b>访问次数</b>和<b>结构形态</b>直接对比；然后加一个能力（单点改 → 区间加 → 版本），看谁先撑不住。</p>
+
+    <h3>八个关卡</h3>
+    <ul>
+      <li><b>A 树（区间最大）</b>：结构教科书。A1 静态、A2 单点改、A3 区间加、A4 可持久化 → 主席树。</li>
+      <li><b>B 树（区间和）</b>：只讲差异。B1 前缀和、B2 树状数组、B3 差分 + 双 BIT、B4 同一引擎换合并函数。</li>
+      <li>两棵树共用同一套关卡模板：问题卡 → 画布 → 算法切换 → 伪代码 → 讲解 → 坑 → 出口。</li>
+    </ul>
+
+    <h3>实现方式</h3>
+    <ul>
+      <li>纯静态页面，没有构建步骤、没有框架、没有依赖。</li>
+      <li>算法是纯函数：给定数组和操作序列，输出一串「步骤帧」（读 / 写 / 打标记 / 建节点 / 移指针）。</li>
+      <li>界面只负责把帧渲染成画面，所以同一份算法代码既能播放、能拖动、也能直接统计访问次数。</li>
+    </ul>
+
+    <h3>本地运行</h3>
+    <p>直接双击 <code>index.html</code> 即可；或在本目录执行 <code>python -m http.server 8000</code>，访问 <code>http://localhost:8000</code>。</p>
+
+    <h3>目录</h3>
+    <ul>
+      <li><code>index.html</code> / <code>matrix.html</code> / <code>terms.html</code> / <code>about.html</code></li>
+      <li><code>a1.html … a4.html</code> / <code>b1.html … b4.html</code></li>
+      <li><code>assets/style.css</code>　样式</li>
+      <li><code>assets/levels.js</code>　八关的讲解内容与预设数据</li>
+      <li><code>assets/algs-a.js</code> / <code>assets/algs-b.js</code>　算法与步骤帧生成</li>
+      <li><code>assets/core.js</code>　帧回放引擎、渲染、操作区、时间轴</li>
+    </ul>
+
+    <h3>刻意不做</h3>
+    <ul>
+      <li>图论、字符串、DP：和「区间操作」不是同一根线。</li>
+      <li>Segment Tree Beats、二维前缀和、块状链表、ODT：边际收益低。</li>
+      <li>回滚莫队：值域分块已经能让删除变便宜，它没有存在理由。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>算法演示 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="demo-body">
+<div id="topbar" class="topbar"></div>
+<main class="dp">
+  <div id="dp-head" class="dp-head"></div>
+  <div id="dp-ops" class="dp-ops"></div>
+  <div class="dp-stage"><div id="canvas" class="canvas"></div>
+    <div class="dp-zoom">
+      <button type="button" id="zout" title="缩小">−</button>
+      <input type="range" id="zoom" min="50" max="200" step="10" value="100" aria-label="缩放">
+      <button type="button" id="zin" title="放大">+</button>
+      <b id="zoomv">100%</b>
+    </div>
+  </div>
+  <div id="dp-note" class="dp-note"></div>
+  <aside id="ops" class="ops"></aside>
+</main>
+<div id="guide" class="guide"></div>
+<div id="stage-head" class="stage-head"></div>
+<div id="timeline" class="timeline"></div>
+<script src="assets/levels.js"></script>
+<script src="assets/algs-a.js"></script>
+<script src="assets/algs-b.js"></script>
+<script src="assets/core.js"></script>
+<script>
+  var mm = /[?&]l=([a-z0-9]+)/.exec(location.search);
+  Lab.bootDemo(mm ? mm[1] : 'a1');
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>术语 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager"><a href="index.html">首页</a><a href="matrix.html">矩阵</a><a href="about.html">关于</a></div>
+</div>
+<div class="wrap">
+  <h1 class="h2" style="margin-top:0">七个必须分清的词</h1>
+  <p class="sub2">这七个词说错，整条线就会串味。</p>
+  <div class="cards">
+    <div class="acard">
+      <h4>可重复贡献</h4>
+      <div class="ln0">idempotent-combine</div>
+      <dl><dt>一句话</dt><dd>同一个元素被算两次，结果不变。</dd><dt>在哪儿用</dt><dd>决定 ST 表能不能「两段重叠」拼出答案。</dd><dt>例子</dt><dd>max：max(5,5)=5 ✓　sum：5+5=10 ✗</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>可减 / 有逆运算</h4>
+      <div class="ln0">invertible</div>
+      <dl><dt>一句话</dt><dd>能从「前缀答案」反推出「区间答案」。</dd><dt>在哪儿用</dt><dd>树状数组只维护前缀，所以它要求运算可减。</dd><dt>例子</dt><dd>sum(r) − sum(l-1) ✓　max 无法反推 ✗</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>离线</h4>
+      <div class="ln0">offline</div>
+      <dl><dt>一句话</dt><dd>先收下全部询问，再调整处理顺序。</dd><dt>在哪儿用</dt><dd>莫队、带修莫队都是离线算法；它们不能边读边答。</dd><dt>例子</dt><dd>把询问按 (l, r, t) 排序后再统一回答。</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>均摊</h4>
+      <div class="ln0">amortized</div>
+      <dl><dt>一句话</dt><dd>单次可能很贵，但总代价被摊到每次上。</dd><dt>在哪儿用</dt><dd>莫队单次移动可能是 O(n)，总移动量却是 O(n√n)。</dd><dt>例子</dt><dd>左指针总共只走了 O(n√n) 步。</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>lowbit</h4>
+      <div class="ln0">lowbit</div>
+      <dl><dt>一句话</dt><dd>i & -i，取出 i 的最低位 1。</dd><dt>在哪儿用</dt><dd>树状数组的管辖范围与跳转全靠它。</dd><dt>例子</dt><dd>6 (110) → lowbit=2，b[6] 管 (4,6]。</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>标记永久化</h4>
+      <div class="ln0">tag-forever</div>
+      <dl><dt>一句话</dt><dd>标记不往下传，查询时把祖先标记累加进来。</dd><dt>在哪儿用</dt><dd>可持久化的前提：不能写共享节点。</dd><dt>例子</dt><dd>mx 含自己的 tag 不含祖先，答案 = mx + 祖先 tag 累计。</dd></dl>
+    </div>
+
+    <div class="acard">
+      <h4>路径复制</h4>
+      <div class="ln0">path-copy</div>
+      <dl><dt>一句话</dt><dd>修改时只复制根到叶子的那条链，其余指针共享。</dd><dt>在哪儿用</dt><dd>让每个版本独立，又只多花 O(log n) 个节点。</dd><dt>例子</dt><dd>改一个点 = 复制 log n 个节点，其余全共享。</dd></dl>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

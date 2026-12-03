@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>算法适用矩阵 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager"><a href="index.html">首页</a><a href="terms.html">术语</a><a href="about.html">关于</a></div>
+</div>
+<div class="wrap">
+  <h1 class="h2" style="margin-top:0">算法适用矩阵</h1>
+  <p class="sub2">✓ 直接支持　△ 需要变体或额外条件　✗ 做不了 —— 把鼠标停在 ✗ 上看原因。这张表就是八关串起来的那根线。</p>
+  <table class="mx">
+    <thead>
+      <tr>
+        <th>结构 / 能力</th><th>静态区间最大</th><th>静态区间和</th><th>单点修改</th><th>区间加</th><th>可持久化</th><th>区间第 k 小</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>暴力</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="保留全部历史版本要 O(n·版本数) 的空间">✗</td><td class="n" title="每个询问都要重新扫">✗</td></tr>
+      <tr><td>前缀和</td><td class="n" title="和没有逆运算，减不出任意区间的最大值">✗</td><td class="y" title="直接支持">✓</td><td class="n" title="改一个数要重算后缀">✗</td><td class="n" title="区间加让整个后缀都变">✗</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
+      <tr><td>ST 表</td><td class="y" title="直接支持">✓</td><td class="p" title="和可重复贡献不成立，只能切成不重叠的 2^k 段，O(log n)">△</td><td class="n" title="预处理结果全部作废，O(n) 重建">✗</td><td class="n" title="同上">✗</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
+      <tr><td>线段树</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="p" title="加懒标记才能做区间加">△</td><td class="p" title="要改成标记永久化才能共享节点">△</td><td class="n" title="下标域版本树不能直接取第 k 小">✗</td></tr>
+      <tr><td>懒标记线段树</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="pushdown 会改到共享节点">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>分块</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="块级共享粒度太粗，版本数一多就爆">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>树状数组</td><td class="n" title="最大值不可减，prefix(r) 与 prefix(l-1) 减不出 max">✗</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="差分后仍要两个 BIT 才能求和">✗</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
+      <tr><td>差分 + 双 BIT</td><td class="n" title="最大值做不了差分">✗</td><td class="p" title="只支持区间加 + 单点查">△</td><td class="p" title="单点改要改一个区间">△</td><td class="y" title="直接支持">✓</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
+      <tr><td>普通莫队</td><td class="y" title="直接支持">✓</td><td class="p" title="需要能删除元素，得配值域分块">△</td><td class="n" title="离线结构不支持修改">✗</td><td class="n" title="不支持修改">✗</td><td class="n" title="离线，没有版本概念">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>带修莫队</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="时间维只能往前走，做不出任意版本">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>值域分块</td><td class="p" title="作为莫队的辅助结构">△</td><td class="p" title="只能配合其他结构使用">△</td><td class="n" title="不维护区间信息">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>可持久化线段树</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="p" title="合并换成 + 即可">△</td><td class="y" title="直接支持">✓</td><td class="n" title="值域对了，但建树方式不同">✗</td></tr>
+      <tr><td>主席树</td><td class="n" title="下标域版本树只用于区间操作">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="h2">五条关键否定</h2>
+  <p class="sub2">写不动的地方，恰好说明了结构的本质。</p>
+  <div class="cards">
+    <div class="acard">
+      <h4>树状数组为什么不在 A 树</h4>
+      <div class="ln0">不可减</div>
+      <dl><dt>机制</dt><dd>它只能求「前缀和」，区间答案是两个前缀相减。</dd>
+      <dt>结论</dt><dd>最大值没有逆运算，这个减法不成立，所以 A 树里没有它。</dd></dl>
+    </div>
+    <div class="acard">
+      <h4>ST 表为什么在 B 树变弱</h4>
+      <div class="ln0">可重复贡献</div>
+      <dl><dt>机制</dt><dd>max 允许两段重叠，sum 不允许。</dd>
+      <dt>结论</dt><dd>B 树的 ST 表只能切成不重叠的段，O(1) 退化到 O(log n)。</dd></dl>
+    </div>
+    <div class="acard">
+      <h4>可持久化为什么不能 pushdown</h4>
+      <div class="ln0">共享节点</div>
+      <dl><dt>机制</dt><dd>pushdown 会写子节点，而子节点可能被多个版本共享。</dd>
+      <dt>结论</dt><dd>只能标记永久化：标记留在原地，查询时累加祖先标记。</dd></dl>
+    </div>
+    <div class="acard">
+      <h4>为什么不需要回滚莫队</h4>
+      <div class="ln0">值域分块</div>
+      <dl><dt>机制</dt><dd>回滚莫队是为了绕开「不能删除」；值域分块让删除代价变成 O(√V)。</dd>
+      <dt>结论</dt><dd>既然能删，回滚就没有存在理由。这一条在 A2 的普通莫队里能直接看到。</dd></dl>
+    </div>
+    <div class="acard">
+      <h4>主席树为什么能求第 k 小</h4>
+      <div class="ln0">换域</div>
+      <dl><dt>机制</dt><dd>把下标域换成值域，每个前缀建一个版本。</dd>
+      <dt>结论</dt><dd>两个版本相减 = 这段区间的值分布，顺着计数往下走就是第 k 小。</dd></dl>
+    </div>
+  </div>
+</div>
+</body>
+</html>
