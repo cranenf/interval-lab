@@ -121,6 +121,8 @@ S.onUntil  // 播放到段尾的回调
 
 - 三栏：`grid-template-columns: clamp(340px,27vw,432px) minmax(0,1fr) clamp(322px,24vw,392px)`。
 - 画布视图按 `view` 分派：`renderArray / renderTree（zkw 堆式，节点水平居中于覆盖区间）/ renderBlocks / renderBit / renderRows / renderSt`，另加 `renderVars`（数组正上方的变量节点）与 `renderPtrs`（L/R/T 指针）。
+- **树状数组是分层的方块树**：`renderBit` 不用一行格子，而是每个 `b[i]` 画成一个 `width = lowbit(i) * L.cw - 4` 的方块，`left = x0 + (i + 1 - lowbit) * L.cw + 2`（左端对齐它管的第一个元素），`top = bitRow(level)`；`level = log2(lowbit(i+1))`，`bitRow(k) = L.arrY - BIT_BOT - k * BIT_PITCH`（`BIT_PITCH = 34`、`BIT_BOT = 62`，定义在 `PREF_*` 常量旁边），所以 lowbit = 1 的一层贴着数组、往上依次 2 / 4 / 8。父节点下标 `j = i + bitLow(i + 1)`（0 基），连线从子方块顶边中点到父方块底边中点。`structBox` 的 bit 分支高度必须是 `62 + (bitLevels(n) - 1) * BIT_PITCH`（`bitLevels(n) = floor(log2 n) + 1`），写死 62 会把上面几层顶到画布外。方块太窄（<40px）时隐藏 `b` 编号，只留数值，`title` 里写着它管哪一段。
+- **分块标记写在数值右侧**：`renderBlocks` 的 `.blocklabel` 现在两行——第一行 `B1 [1,4]`，第二行 `div.bval` 里 `b` 是块值、紧跟 `span.btag` 写 `（+3）`（负数写 `（−2）`，别再拼成 `+-2`）。标签顶部因此从 `arrY - 46` 抬到 `arrY - 58`，两行约 28px，底边落在 `blockbox` 顶边（`arrY - 24`）之上。
 - 颜色语义固定：蓝=读、橙=写、紫=tag、绿=命中、灰=未触及、虚线=共享、淡蓝=「经过」（`pathMap` 累积）。
 - 路径染色 `pathMap(run)`：从当前段起点扫到 `cur`，把 `read/enter/leave/write/tag/share/create` 的 ref 记进 map，切指令时清空。
 - `keyOf(t)` 生成 `'view:id[:c]'`，rows 视图必须带列号，否则高亮永远不匹配（修过一次的坑）。

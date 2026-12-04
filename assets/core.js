@@ -14,6 +14,7 @@
 
   /* 前缀和方块阶梯：方块高、行距、顶部给 s0 徽章留的空 */
   var PREF_H = 20, PREF_PITCH = 24, PREF_BADGE = 22;
+  var BIT_PITCH = 34, BIT_BOT = 62;
 
   /* ---------------- state ---------------- */
   var S = {
@@ -134,7 +135,7 @@
       return { h: d * rh + 34, rowH: rh };
     }
     if (st === 'blocks') return { h: 46, gap: 0 };
-    if (st === 'bit') return { h: 62, gap: 0 };
+    if (st === 'bit') return { h: 62 + (bitLevels(n) - 1) * BIT_PITCH, gap: 0 };
     if (st === 'rows') {
       var k = (M && M.rows && M.rows.items && M.rows.items.length) || 2;
       var it0 = M && M.rows && M.rows.items && M.rows.items[0];
@@ -531,42 +532,59 @@
       layer.appendChild(box);
       var lab = h('div', 'blocklabel');
       lab.style.left = (left + w / 2) + 'px';
-      lab.style.top = (arrTop - 46) + 'px';
+      lab.style.top = (arrTop - 58) + 'px';
       lab.appendChild(h('div', null, 'B' + (bi + 1) + ' [' + (b.l + 1) + ',' + (b.r + 1) + ']'));
-      var vv = h('div', null, b.v == null ? '—' : fmt(b.v));
-      vv.style.color = '#171a21'; vv.style.fontWeight = '700'; vv.style.fontSize = '12.5px';
-      lab.appendChild(vv);
-      if (b.tag) { var tg = h('div', 'tag', '+' + b.tag); tg.style.position = 'static'; tg.style.display = 'inline-block'; tg.style.marginTop = '1px'; lab.appendChild(tg); }
+      var line = h('div', 'bval');
+      line.appendChild(h('b', null, b.v == null ? '—' : fmt(b.v)));
+      if (b.tag) {
+        var tg = h('span', 'btag', '（' + (b.tag > 0 ? '+' : '') + b.tag + '）');
+        tg.title = '这一整块还挂着 ' + (b.tag > 0 ? '+' : '') + b.tag + ' 的懒标记，查询时把标记累加进去';
+        line.appendChild(tg);
+      }
+      lab.appendChild(line);
       layer.appendChild(lab);
     });
   }
 
+  /* 树状数组：b[i] 管 (i - lowbit(i), i] 那一段，所以方块宽度 = lowbit(i) 格，
+     按 lowbit 分层（lowbit = 1 的一层贴着数组，往上依次 2 / 4 / 8…），
+     再从每个子节点拉一条线到它的父节点 i + lowbit(i)，树形一眼看得出来 */
+  function bitLevels(n) { return Math.max(1, Math.floor(Math.log(Math.max(1, n)) / Math.LN2) + 1); }
+  function bitLow(i) { return i & -i; }
+  function bitRow(k, L) { return L.arrY - BIT_BOT - k * BIT_PITCH; }
+
   function renderBit(M, L, frame, layer, pm) {
     var B = M.bit; if (!B) return;
-    var rowY = L.arrY - 62;
-    var hl = hlMap(frame);
+    var n = B.arr.length, hl = hlMap(frame);
     var svg = s('svg', { 'class': 'edges' });
-    for (var i = 0; i < B.arr.length; i++) {
-      var j = i + (i & -i);
-      if (j < B.arr.length) {
-        var x1 = L.x0 + (i + 0.5) * L.cw, x2 = L.x0 + (j + 0.5) * L.cw;
-        var p = s('path', { d: 'M' + x1 + ' ' + (rowY + 26) + 'Q' + ((x1 + x2) / 2) + ' ' + (rowY - 14) + ' ' + x2 + ' ' + (rowY + 26), 'class': 'edge' + (hl['bit:' + i] ? ' live' : '') });
-        svg.appendChild(p);
-      }
+    for (var i = 0; i < n; i++) {
+      var j = i + bitLow(i + 1);                /* 0 基下标：b[i+1] 的父节点是 b[i+1+lowbit] */
+      if (j < i || j >= n || j === i) continue;
+      var kb = Math.floor(Math.log(bitLow(i + 1)) / Math.LN2);
+      var x1 = L.x0 + (i + 0.5) * L.cw, x2 = L.x0 + (j + 0.5) * L.cw;
+      var y1 = bitRow(kb, L), y2 = bitRow(kb + 1, L) + 26;
+      svg.appendChild(s('path', {
+        d: 'M' + x1 + ' ' + y1 + 'C' + x1 + ' ' + (y1 - 18) + ' ' + x2 + ' ' + (y2 + 18) + ' ' + x2 + ' ' + y2,
+        'class': 'edge' + (hl['bit:' + i] ? ' live' : '')
+      }));
     }
     layer.appendChild(svg);
-    for (var q = 0; q < B.arr.length; q++) {
-      var c = h('div', 'cell');
-      c.style.left = (L.x0 + q * L.cw + 2) + 'px';
-      c.style.width = Math.max(10, L.cw - 4) + 'px';
-      c.style.top = rowY + 'px'; c.style.height = '26px';
-      c.style.padding = '2px';
+    for (var q = 0; q < n; q++) {
+      var low = bitLow(q + 1), k = Math.floor(Math.log(low) / Math.LN2);
+      var w = Math.max(10, low * L.cw - 4);
+      var cell = h('div', 'cell bitc');
+      cell.style.left = (L.x0 + (q + 1 - low) * L.cw + 2) + 'px';
+      cell.style.width = w + 'px';
+      cell.style.top = bitRow(k, L) + 'px';
+      cell.style.height = '26px';
+      cell.title = 'b' + (q + 1) + ' 管 a[' + (q + 2 - low) + '..' + (q + 1) + ']';
       var ix = h('span', 'ix', 'b' + (q + 1)); ix.style.fontSize = '8px';
       var vv = h('span', 'val', fmt(B.arr[q])); vv.style.fontSize = '11.5px';
-      c.appendChild(ix); c.appendChild(vv);
-      if (pm && pm['bit:' + q]) c.classList.add('path');
-      var kk = hl['bit:' + q]; if (kk) c.classList.add(kk);
-      layer.appendChild(c);
+      if (w < 40) { ix.style.display = 'none'; }
+      cell.appendChild(ix); cell.appendChild(vv);
+      if (pm && pm['bit:' + q]) cell.classList.add('path');
+      var kk = hl['bit:' + q]; if (kk) cell.classList.add(kk);
+      layer.appendChild(cell);
     }
   }
 
