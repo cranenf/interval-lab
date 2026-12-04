@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="a4.html?lab=1&a=1" title="上一页：版本 · 可持久化 · 主席树">← 上一页</a>
+    <a class="primary" href="demo.html?l=b1" title="下一个：静态 · 区间和">下一页 · 区间和 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">A 树 → B 树 · 最大值 → 区间和</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneSum">
+    <div class="scene-inner">
+      <div class="kicker">第 4 关 → 第 5 关 · A 树 → B 树</div>
+      <h1>把 max 换成 sum，<br>最漂亮的结构塌了</h1>
+      <p class="lead">A 树从头到尾都在问<b>最大值</b>。现在问题换成<b>区间和</b>：a[l] + … + a[r]。<br>只换了一个字，能用的结构却少了一半。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell"><span class="sv">91</span><span class="si">3</span></div>
+          <div class="scell"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>查询第 2–5 班</span></div>
+
+        </div>
+        <div class="cap">答案 342 —— 但这次不能再「两段重叠、取较大者」了</div>
+      </div>
+
+      <p class="lead small">上一关 ST 表靠<b>重叠</b>做到 O(1)：两段都含有中间那部分，取个 max 毫无影响。和不行，重叠就会把中间那段算<b>两遍</b>。sum 版 ST 表只能把区间切成若干<b>不重叠</b>的 2^k 段，退化到 O(log n) —— 这就是 B 树第一处差异。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>结构</th><th>A 树（最大值）</th><th>B 树（区间和）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ST 表</td><td>两段重叠，O(1)</td><td>只能不重叠拼接，O(log n)</td></tr>
+          <tr><td>前缀和</td><td>不支持：max 没有逆运算</td><td>O(n) 预处理，O(1) 询问</td></tr>
+          <tr><td class="hl">树状数组</td><td class="hl">不存在</td><td class="hl">O(log n)，只在 B 树出现</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=b1">从区间和重新开始<span class="arw">→</span></a>
+        <a class="linkbtn" href="a4.html?lab=1&a=1">← 回到上一页：主席树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

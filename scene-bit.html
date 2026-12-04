@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="b1.html?lab=1&a=4" title="上一页：静态 · 区间和 · ST 表为什么失效">← 上一页</a>
+    <a class="primary" href="demo.html?l=b2" title="下一个：单点改 · 区间和">下一页 · 树状数组 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">B 树 · 区间和 · 静态 → 单点修改</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneBit">
+    <div class="scene-inner">
+      <div class="kicker">第 1 关 → 第 2 关 · B 树</div>
+      <h1>改一个数，<br>前缀和全废了</h1>
+      <p class="lead">前缀和用 <b>O(1)</b> 换来了「数组一动不动」。现在允许<b>单点修改</b>：改一下 a<sub>3</sub>，s<sub>3</sub> 后面的每一个前缀和都要重算。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell up"><span class="stag">改成 97</span><span class="sv">97</span><span class="si">3</span></div>
+          <div class="scell"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>改第 3 班</span></div>
+
+        </div>
+        <div class="cap">改一个数，s[3..8] 六个前缀和全部作废 —— 一次修改 O(n)</div>
+      </div>
+
+      <p class="lead small">线段树当然能顶住，但 B 树有一个更轻的东西：<b>树状数组</b>。b[i] 只管 (i − lowbit(i), i] 这一段，修改往上跳、询问往下跳，都是 O(log n)。它只用加法和减法，所以只出现在 B 树 —— A 树的最大值没有逆运算，减不回去。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>结构</th><th>一次修改</th><th>一次询问</th><th>备注</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>前缀和（上一关）</td><td>O(n) 重算</td><td>O(1)</td><td>数组不能动</td></tr>
+          <tr><td class="hl">树状数组</td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td class="hl">只用可减运算</td></tr>
+          <tr><td>线段树</td><td>O(log n)</td><td>O(log n)</td><td>通用，代码更长</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=b2">那就让前缀和也动起来<span class="arw">→</span></a>
+        <a class="linkbtn" href="b1.html?lab=1&a=4">← 回到上一页：ST 表为什么失效</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

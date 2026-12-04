@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="b3.html?lab=1&a=3" title="上一页：区间加 · 区间和 · 懒标记线段树">← 上一页</a>
+    <a class="primary" href="demo.html?l=b4" title="下一个：版本 · 区间和">下一页 · 版本 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">B 树 · 区间和 · 区间加 → 版本</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneVerB">
+    <div class="scene-inner">
+      <div class="kicker">第 3 关 → 第 4 关 · B 树</div>
+      <h1>没有新结构，<br>只换一个合并函数</h1>
+      <p class="lead">A 树的最后一关是<b>版本</b>，B 树的最后一关还是它。<br>路径复制、共享子树、标记永久化 —— 三件事一个都不用改。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell up"><span class="stag">改成 97</span><span class="sv">97</span><span class="si">3</span></div>
+          <div class="scell"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>改第 3 班，留一个新版本</span></div>
+
+        </div>
+        <div class="cap">同一个引擎：mx[u] = max(l, r) 换成 sum[u] = sum(l, r)</div>
+      </div>
+
+      <p class="lead small">上一关（A4）的代码只改一行：<br><code>mx[u] = max(mx[lc], mx[rc])</code> → <code>sum[u] = sum[lc] + sum[rc]</code><br>能直接写出来，说明你抓住的是<b>引擎</b>而不是套路；若还得重推一遍，就说明上一关背的是代码。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>对比项</th><th>A4 · 可持久化（max）</th><th>B4 · 可持久化（sum）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>合并</td><td>mx[u] = max(l, r)</td><td>sum[u] = sum(l, r)</td></tr>
+          <tr><td>空间</td><td>O((n+m) log n)</td><td>O((n+m) log n)</td></tr>
+          <tr><td class="hl">禁忌</td><td class="hl">不能 pushdown</td><td class="hl">同样不能 pushdown</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=b4">那就只改一行<span class="arw">→</span></a>
+        <a class="linkbtn" href="b3.html?lab=1&a=3">← 回到上一页：懒标记线段树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

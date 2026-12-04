@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="b2.html?lab=1&a=3" title="上一页：单点改 · 区间和 · 树状数组">← 上一页</a>
+    <a class="primary" href="demo.html?l=b3" title="下一个：区间加 · 区间和">下一页 · 差分 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">B 树 · 区间和 · 单点改 → 区间加</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneRange">
+    <div class="scene-inner">
+      <div class="kicker">第 2 关 → 第 3 关 · B 树</div>
+      <h1>单点改够了，<br>那整段加呢？</h1>
+      <p class="lead">树状数组改一个点是 <b>O(log n)</b>。现在一次要<b>整段加</b>：第 2 到第 5 班一起 +3。<br>老老实实做就是 4 次单点改，n 大一点就等于白改。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell up"><span class="sv">91</span><span class="si">2</span></div>
+          <div class="scell up"><span class="sv">94</span><span class="si">3</span></div>
+          <div class="scell up"><span class="sv">87</span><span class="si">4</span></div>
+          <div class="scell up"><span class="sv">82</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>第 2–5 班，整段 +3</span></div>
+
+        </div>
+        <div class="cap">整段 +3 = n 次单点改；差分之后，只要改两个点</div>
+      </div>
+
+      <p class="lead small">上一关的树状数组只认识「单点」。这一关先做差分 d[i] = a[i] − a[i−1]：<br>区间加就变成 <b>d[l] += x、d[r+1] −= x</b> 两个点；代价是求 Σa 要再推一层<br>Σ<sub>i≤x</sub> a[i] = (x+1)·Σd[j] − Σ j·d[j]，于是要开<b>两个</b>树状数组。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>结构</th><th>区间加</th><th>区间和</th><th>备注</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>树状数组（上一关）</td><td>O(n log n)：n 次单点改</td><td>O(log n)</td><td>只支持单点</td></tr>
+          <tr><td>差分</td><td>O(1)</td><td>只能查单点</td><td>a[i] 是 d 的前缀和</td></tr>
+          <tr><td class="hl">差分 + 双 BIT</td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td class="hl">两个树状数组</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=b3">用差分换个角度<span class="arw">→</span></a>
+        <a class="linkbtn" href="b2.html?lab=1&a=3">← 回到上一页：树状数组</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

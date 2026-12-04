@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="a3.html?lab=1&a=1" title="上一页：区间加 · 区间最大 · 懒标记线段树">← 上一页</a>
+    <a class="primary" href="demo.html?l=a4" title="下一个：版本 · 可持久化">下一页 · 版本 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">A 树 · 区间最大 · 当前 → 历史</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneVer">
+    <div class="scene-inner">
+      <div class="kicker">第 3 关 → 第 4 关</div>
+      <h1>只看现在可以，<br>回头看历史呢？</h1>
+      <p class="lead">懒标记把「整段加」压成了 <b>O(log n)</b>，代价是它只认<b>一个当前版本</b>。<br>现在的要求是：每一次修改之后，都能随时回到之前任意一个版本。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell up"><span class="stag">改成 97</span><span class="sv">97</span><span class="si">3</span></div>
+          <div class="scell"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>第 3 班从 91 改成 97</span></div>
+
+        </div>
+        <div class="cap">只复制被改动的那条链，其余指针直接指向旧版本 —— 三个版本共享大半棵树</div>
+      </div>
+
+      <p class="lead small">上一关的懒标记必须 <b>pushdown</b>：把标记推到孩子身上，孩子就被改了。可孩子如果是<b>几个版本共用的</b>，历史版本当场被污染。所以这一关只能换成「标记永久化」：标记留在自己身上，查询时把沿途祖先的标记累加进来。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>结构</th><th>改一个点</th><th>回看历史版本</th><th>关键约束</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>懒标记线段树（上一关）</td><td>O(log n)</td><td>只有当前版本</td><td>pushdown 会改共享节点</td></tr>
+          <tr><td>每次全量复制</td><td>O(n log n)</td><td>O(1)，但空间 × m</td><td>空间 O(n·m)</td></tr>
+          <tr><td class="hl">可持久化线段树</td><td class="hl">O(log n)，只复制一条链</td><td class="hl">O(log n)</td><td class="hl">标记永久化，不能 pushdown</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=a4">那就把版本变成一维<span class="arw">→</span></a>
+        <a class="linkbtn" href="a3.html?lab=1&a=1">← 回到上一页：懒标记线段树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

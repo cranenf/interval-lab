@@ -28,6 +28,7 @@
       case 'block': if (M.block.blocks[t.id]) M.block.blocks[t.id].v = v; break;
       case 'bit': M.bit.arr[t.id] = v; break;
       case 'rows': if (M.rows.items[t.id]) M.rows.items[t.id].cells[t.c] = v; break;
+      case 'st': if (M.st && M.st.tab[t.id]) M.st.tab[t.id][t.c] = v; break;
       case 'ptr': break;
     }
   }
@@ -50,6 +51,7 @@
           lc: f.lc == null ? -1 : f.lc, rc: f.rc == null ? -1 : f.rc,
           p: f.p == null ? null : f.p, born: f.ver || 0
         };
+        if (f.dom) M.tree.dom = f.dom;
         if (f.p == null) {
           M.tree.root = t.id;
           M.tree.roots[f.ver || 0] = t.id;
@@ -82,28 +84,36 @@
     var W = box.clientWidth, H = box.clientHeight;
     var n = M.arr.length;
     var padX = 12;
-    var cw = Math.min(Math.max((W - padX * 2) / n, 34), 78);
-    var total = cw * n;
-    var x0 = total <= W - padX * 2 ? Math.round((W - total) / 2) : padX;
     var arrH = 44;
     var ac0 = S.lv && S.lv.algos && S.lv.algos[S.ai];
     var st0 = (ac0 && ac0.struct) || (S.lv && S.lv.struct) || 'array';
+    /* 树页右边留一栏给「最值」模块：树的可用宽度让出这一栏，整棵树往左靠，模块才真的贴在树旁边 */
+    var hudW = st0 === 'tree' ? 118 : 0;
+    var cw = Math.min(Math.max((W - padX * 2 - hudW) / n, 34), 78);
+    /* n 大了以后单格已经压到 34px 的下限，再让出右栏就得横向滚动，这时候放弃右栏、退回角落的答案 chip */
+    if (cw * n > W - padX * 2 - hudW) { hudW = 0; cw = Math.min(Math.max((W - padX * 2) / n, 34), 78); }
+    var total = cw * n;
+    var x0 = total <= W - padX * 2 - hudW ? Math.round((W - hudW - total) / 2) : padX;
     var run0 = S.demo || S, hasVar = false;
     if (run0 && run0.frames) {
       for (var fv = 0; fv < run0.frames.length; fv++) if (run0.frames[fv].k === 'var') { hasVar = true; break; }
     }
     /* 整个「结构 + 数组」作为一个整体垂直居中 */
-    var gap0 = st0 === 'array' ? 0 : 26;
+    var arrLike = st0 === 'array' || st0 === 'moblk';
+    var gap0 = arrLike ? 0 : 26;
     var info = structBox(st0, n, M, H, arrH, gap0);
     var gap = info.gap != null ? info.gap : gap0;
     var hasPtr = !!(S.lv && (S.lv.ptr || (ac0 && ac0.ptr)));
-    var sh = info.h + (st0 === 'array' && hasVar ? 92 : 0) + (st0 === 'array' && hasPtr ? 30 : 0);
+    /* 莫队的分块条紧贴数组上方，指针徽章和变量芯片依次上移，三层不打架 */
+    var varLift = st0 === 'moblk' ? 142 : 92;
+    var ptrLift = 30;
+    var sh = info.h + (arrLike && hasVar ? varLift : 0) + (arrLike && hasPtr ? ptrLift : 0);
     var arrY = Math.round((H - (sh + gap + arrH)) / 2) + sh + gap;
     var lo = sh + gap + 6, hi = H - arrH - 8;
     arrY = Math.max(lo, Math.min(arrY, Math.max(lo, hi)));
     return {
-      W: W, H: H, n: n, cw: cw, x0: x0, arrH: arrH, arrY: arrY,
-      top: 12, bottom: arrY - 14, st: st0, gap: gap,
+      W: W, H: H, n: n, cw: cw, x0: x0, arrH: arrH, arrY: arrY, hudW: hudW,
+      top: 12, bottom: arrY - 14, st: st0, gap: gap, varLift: varLift, ptrLift: ptrLift,
       stTop: Math.max(6, arrY - gap - info.h), rowH: info.rowH || 46
     };
   }
@@ -113,7 +123,7 @@
     if (st === 'tree') {
       var d = Math.max(1, Math.ceil(Math.log2(Math.max(2, n))));
       var avail = H - 24 - arrH - gap - 34;
-      var rh = Math.min(56, Math.max(34, avail / d));
+      var rh = Math.min(58, Math.max(46, avail / d));
       if (d * rh + 34 + gap + arrH > H - 8) rh = Math.max(26, (H - 8 - 34 - gap - arrH) / d);
       return { h: d * rh + 34, rowH: rh };
     }
@@ -147,10 +157,56 @@
       var k = hl['array:' + i];
       if (pm && pm['array:' + i]) c.classList.add('path');
       if (k) c.classList.add(k);
+      var fc = frame && frame.focus;
+      if (fc && i + 1 >= fc.l && i + 1 <= fc.r) c.classList.add('focus');
       if (k === 'write') c.appendChild(h('div', 'pulse'));
       wrap.appendChild(c);
     }
     return wrap;
+  }
+
+  /* 莫队的两条带子：贴着数组的是「位置块」（L / R 各落在哪一块），上面那条是「值域计数」 */
+  function renderMoblk(M, L, frame, layer, pm) {
+    var n = L.n;
+    var B = (M.mob && M.mob.B) || Math.max(1, Math.round(Math.sqrt(n)));
+    var nb = Math.ceil(n / B);
+    var y = L.arrY - 52;
+    var onL = M.ptr ? M.ptr.L : null, onR = M.ptr ? M.ptr.R : null;
+    for (var b = 0; b < nb; b++) {
+      var l = b * B, r = Math.min(n - 1, l + B - 1);
+      var seg = h('div', 'mbseg');
+      seg.style.left = (L.x0 + l * L.cw + 1) + 'px';
+      seg.style.width = Math.max(14, (r - l + 1) * L.cw - 3) + 'px';
+      seg.style.top = y + 'px';
+      seg.appendChild(h('span', 'mblab', String(b)));
+      if (onL != null && onR != null && l >= onL && r <= onR) seg.classList.add('inwin');
+      if ((onL != null && onL >= l && onL <= r) || (onR != null && onR >= l && onR <= r)) seg.classList.add('on');
+      layer.appendChild(seg);
+    }
+    /* 值域计数：按「值」画节点——上面是数本身，下面是它在窗口里出现了几次。
+       计数归零的那个节点直接消失，0 → 1 时冒出一个新节点。 */
+    var mob = M.mob, items = M.rows && M.rows.items && M.rows.items[0];
+    if (!mob || !items) return;
+    var cells = items.cells || {}, hl = hlMap(frame);
+    var list = Object.keys(cells).map(Number).filter(function (ix) { return cells[ix] > 0; }).sort(function (x, y) { return x - y; });
+    if (!list.length) return;
+    var total = L.cw * n, k = list.length;
+    var spacing = total / k;
+    var nw = Math.max(26, Math.min(56, spacing - 6));
+    var ny = L.arrY - 92, nh = 32;
+    for (var i2 = 0; i2 < k; i2++) {
+      var ix = list[i2], cnt = cells[ix], val = (mob.vmin || 0) + ix;
+      var box = h('div', 'vdnode' + (cnt > 1 ? ' multi' : ''));
+      box.style.left = Math.round(L.x0 + spacing * (i2 + 0.5) - nw / 2) + 'px';
+      box.style.width = Math.round(nw) + 'px';
+      box.style.top = ny + 'px';
+      box.appendChild(h('span', 'vdv', String(val)));
+      box.appendChild(h('span', 'vdc', '×' + cnt));
+      var key = 'rows:0:' + ix;
+      if (pm && pm[key]) box.classList.add('path');
+      var kk = hl[key]; if (kk) box.classList.add(kk);
+      layer.appendChild(box);
+    }
   }
 
   function keyOf(t) {
@@ -267,18 +323,47 @@
     return m;
   }
 
+  /* 建树还没建到根时，用区间在整棵树里的位置反推层号：[0,n-1] 一路二分下去，
+     第几次才切出这个区间，它就是第几层。 */
+  function nodeDepth(dom, l, r) {
+    if (!dom) return 0;
+    var a = dom[0], b = dom[1], d = 0, guard = 0;
+    while (guard++ < 64) {
+      if (a === l && b === r) return d;
+      if (a >= b) return 0;
+      var m = (a + b) >> 1;
+      if (r <= m) b = m; else if (l > m) a = m + 1; else return 0;
+      d++;
+    }
+    return d;
+  }
+
   function renderTree(M, L, frame, layer, pm) {
+    S.hudShown = false;
     var T = M.tree, act = T.active || 0, root = T.root;
-    if (root == null) return;
-    var depthMax = 0, ids = [], stack = [[root, 0]];
-    while (stack.length) {
-      var it = stack.pop(), nd = T.nodes[it[0]];
-      if (!nd) continue;
-      ids.push([it[0], it[1]]); depthMax = Math.max(depthMax, it[1]);
-      if (nd.l < nd.r) { stack.push([childOf(T, nd, 0), it[1] + 1]); stack.push([childOf(T, nd, 1), it[1] + 1]); }
+    var depthMax = 0, ids = [], stack = [];
+    if (root == null) {
+      /* 根节点是递归最后才出生的。之前不能整棵都不画，
+         每建好一个节点就先把它摆到自己的层上，它的两个子节点已经在了，边一起连出来。 */
+      for (var nk in T.nodes) {
+        var pn = T.nodes[nk];
+        if (!pn || (pn.born || 0) !== act) continue;
+        var pd = nodeDepth(T.dom, pn.l, pn.r);
+        ids.push([+nk, pd]);
+        if (pd > depthMax) depthMax = pd;
+      }
+      if (!ids.length) return;
+    } else {
+      stack = [[root, 0]];
+      while (stack.length) {
+        var it = stack.pop(), nd = T.nodes[it[0]];
+        if (!nd) continue;
+        ids.push([it[0], it[1]]); depthMax = Math.max(depthMax, it[1]);
+        if (nd.l < nd.r) { stack.push([childOf(T, nd, 0), it[1] + 1]); stack.push([childOf(T, nd, 1), it[1] + 1]); }
+      }
     }
     var top = L.stTop + 17, levelH = L.rowH || 46;
-    var nodeW = Math.min(L.cw * 0.86, 74), nodeH = 34;
+    var nodeW = Math.min(L.cw * 0.9, 84), nodeH = 38;
     var pos = {}, hl = hlMap(frame);
 
     ids.forEach(function (pair) {
@@ -287,6 +372,9 @@
       pos[id] = { x: L.x0 + ((nd.l + nd.r + 1) / 2) * L.cw, y: top + d * levelH };
     });
 
+    /* 边必须画在 <svg> 里才可见：直接 append 到 div 上的 path 不参与渲染，一条线也不会出现 */
+    var esvg = s('svg', { 'class': 'edges' });
+    layer.appendChild(esvg);
     ids.forEach(function (pair) {
       var id = pair[0], nd = T.nodes[id];
       if (!nd || nd.l >= nd.r) return;
@@ -294,8 +382,9 @@
         var cid = childOf(T, nd, side), cd = T.nodes[cid];
         if (!cd || !pos[cid]) return;
         var born = cd.born < act;
-        var p = s('path', { d: 'M' + pos[id].x + ' ' + (pos[id].y + nodeH / 2) + 'L' + pos[cid].x + ' ' + (pos[cid].y - nodeH / 2), 'class': 'edge' + (born ? ' share' : '') });
-        layer.appendChild(p);
+        /* 直接连两个圆心：节点盒子画在 svg 之上且背景不透明，多出来的那段会被盖住，不会因为节点高度变化留下缝 */
+        var p = s('path', { d: 'M' + pos[id].x + ' ' + pos[id].y + 'L' + pos[cid].x + ' ' + pos[cid].y, 'class': 'edge' + (born ? ' share' : '') });
+        esvg.appendChild(p);
       });
     });
 
@@ -303,8 +392,8 @@
       var id = pair[0], nd = T.nodes[id];
       if (!nd) return;
       var el = h('div', 'node');
-      if (nodeW < 44) el.classList.add('narrow');
-      if (nodeW < 28) el.classList.add('micro');
+      if (nodeW < 46) el.classList.add('narrow');
+      if (nodeW < 30) el.classList.add('micro');
       el.style.left = pos[id].x + 'px'; el.style.top = pos[id].y + 'px';
       el.style.width = nodeW + 'px';
       el.appendChild(h('div', 'v', fmt(nd.v)));
@@ -313,10 +402,27 @@
       var k = hl['tree:' + id];
       if (pm && pm['tree:' + id]) el.classList.add('path');
       if (k) el.classList.add(k);
-      if (nd.born === act && act > 0) el.classList.add('shared');
+      /* 本版本新造的节点是「活的」，不能和「指向旧版本的共享节点」同色；
+         以前两者都加 .shared，切到新版本后整棵树一起变虚，看着像全废了 */
+      if (nd.born === act && act > 0) el.classList.add('fresh');
       if (nd.born < act) el.classList.add('shared');
+      if (frame && frame.k === 'create' && frame.t && frame.t.view === 'tree' && String(frame.t.id) === String(id)) el.classList.add('born');
       layer.appendChild(el);
     });
+    /* 最值模块：贴在树的右边一栏里，和树一起看。
+       以前这个数字只在画布右上角一个 chip 上，离树很远，改一个数也看不出它怎么变。 */
+    if (L.hudW) {
+      S.hudShown = true;
+      var hudLab = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优' }[(S.lv && S.lv.opKey) || 'max'] || '当前值';
+      var hud = h('div', 'treehud');
+      hud.style.left = (L.W - L.hudW - 2) + 'px';
+      hud.style.top = Math.max(L.stTop - 8, 6) + 'px';
+      hud.style.width = (L.hudW - 18) + 'px';
+      hud.appendChild(h('div', 'hud-k', hudLab));
+      hud.appendChild(h('div', 'hud-v', M.answer == null ? '—' : fmt(M.answer)));
+      hud.appendChild(h('div', 'hud-s', M.answer == null ? '查询结束才填上' : ('已算出的' + (S.lv.op2 || '答案'))));
+      layer.appendChild(hud);
+    }
   }
 
   function childOf(T, nd, side) { return side === 0 ? nd.lc : nd.rc; }
@@ -413,19 +519,25 @@
       for (var i = 0; i + (1 << k) - 1 < L.n; i++) cnt++;
       for (var i2 = 0; i2 < cnt; i2++) {
         var v = T.tab[k][i2];
-        if (v == null) continue;
-        var w = L.cw * (1 << k) - 4;
-        var c = h('div', 'stc');
+        var w = Math.max(10, L.cw * (1 << k) - 4);
+        var c = h('div', 'stc' + (v == null ? ' empty' : ''));
         c.style.left = (L.x0 + i2 * L.cw + 2) + 'px';
-        c.style.width = Math.max(10, w) + 'px';
+        c.style.width = w + 'px';
         c.style.top = (bandTop + 13) + 'px';
         c.style.height = '26px';
         c.style.zIndex = String(i2 + 1);
-        c.appendChild(h('span', 'stv', fmt(v)));
+        c.appendChild(h('span', 'stv', v == null ? '—' : fmt(v)));
         var key = 'st:' + k + ':' + i2;
         if (pm && pm[key]) c.classList.add('path');
         var kk = hl[key]; if (kk) c.classList.add(kk);
         layer.appendChild(c);
+        /* 右边界单独一根竖线：压在所有格子之上，保证每一格的左右两边都看得见 */
+        var ln = h('div', 'stln' + (v == null ? ' empty' : ''));
+        ln.style.left = Math.round(L.x0 + i2 * L.cw + w) + 'px';
+        ln.style.top = (bandTop + 13) + 'px';
+        ln.style.height = '26px';
+        ln.style.zIndex = String(300 + i2);
+        layer.appendChild(ln);
       }
     }
   }
@@ -495,14 +607,40 @@
       if (M.ptr[k] == null) return;
       var p = h('div', 'ptr ' + k.toLowerCase());
       p.style.left = (L.x0 + (M.ptr[k] + 0.5) * L.cw) + 'px';
-      p.style.top = (L.arrY - 30) + 'px';
+      p.style.top = (L.arrY - (L.ptrLift || 30)) + 'px';
       p.appendChild(h('div', 'flag', k));
       p.appendChild(h('div', 'stem'));
       layer.appendChild(p);
     });
   }
 
+  /* 变量芯片的横向落点：数组（可能比视口宽）当前可见段的中心，横向夹紧到视口内 */
+  function varCX(L) {
+    var cv = document.getElementById('canvas');
+    var sc = (S.zoom && S.zoom !== 1) ? S.zoom : 1;
+    var zx = sc === 1 ? 0 : (S.zoom > 1 ? 0 : Math.round(cv.clientWidth * (1 - sc) / 2));
+    var vw = cv.clientWidth || L.W;
+    var vl = ((cv.scrollLeft || 0) - zx) / sc;
+    var vr = vl + vw / sc;
+    var al = L.x0, ar = L.x0 + L.cw * L.n;
+    var c = (al + ar) / 2;
+    if (ar > vl && al < vr) c = (Math.max(al, vl) + Math.min(ar, vr)) / 2;
+    return { c: c, vl: vl, vr: vr };
+  }
+
+  function placeVars(box, L) {
+    if (!box || !L) return;
+    var r = varCX(L);
+    var w = box.offsetWidth || 120;
+    var half = w / 2;
+    var c = r.c;
+    if (r.vr - r.vl <= w) c = (r.vl + r.vr) / 2;
+    else c = Math.max(r.vl + half, Math.min(c, r.vr - half));
+    box.style.left = Math.round(c) + 'px';
+  }
+
   function renderVars(M) {
+    S.varsShown = false;
     var ks = Object.keys(M.vars || {});
     if (!ks.length) {
       /* 建表 / 起始帧还没产生变量时也占位，保证数组不乱跳 */
@@ -511,20 +649,20 @@
       if (!ks.length) return;
       var L0 = layout(M);
       var box0 = h('div', 'vars');
-      box0.style.left = (L0.x0 + L0.cw * L0.n / 2) + 'px';
-      box0.style.top = Math.max(L0.top + 6, L0.arrY - 92) + 'px';
+      box0.style.top = Math.max(L0.top + 6, L0.arrY - (L0.varLift || 92)) + 'px';
       var LAB0 = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优', ans: '答案' };
       var chip0 = h('div', 'vchip idle');
       chip0.appendChild(h('span', 'vk', LAB0[ks[0]] || ks[0]));
       chip0.appendChild(h('b', null, '—'));
       box0.appendChild(chip0);
       $('#canvas').appendChild(box0);
+      placeVars(box0, L0);
+      S.varBox = box0; S.varL = L0; S.varsShown = true;
       return;
     }
     var L = layout(M);
     var box = h('div', 'vars');
-    box.style.left = (L.x0 + L.cw * L.n / 2) + 'px';
-    box.style.top = Math.max(L.top + 6, L.arrY - 92) + 'px';
+    box.style.top = Math.max(L.top + 6, L.arrY - (L.varLift || 92)) + 'px';
     var LAB = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优', ans: '答案' };
     ks.forEach(function (k) {
       var chip = h('div', 'vchip');
@@ -532,12 +670,24 @@
       chip.appendChild(h('b', null, String(M.vars[k])));
       box.appendChild(chip);
     });
+    if (M.answer != null) {
+      var aci = h('div', 'vchip ans');
+      aci.appendChild(h('span', 'vk', '答案'));
+      aci.appendChild(h('b', null, fmt(M.answer)));
+      box.appendChild(aci);
+    }
     $('#canvas').appendChild(box);
+    placeVars(box, L);
+    S.varBox = box; S.varL = L; S.varsShown = true;
   }
 
   function renderAnswer(M) {
     var old = $('.answerchip'); if (old) old.remove();
     if (M.answer == null) return;
+    /* 有变量芯片行时答案已经并到数组上方，右上角不再重复 */
+    if (S.varsShown) return;
+    /* 树页的答案已经放进树右边的「最值」模块 */
+    if (S.hudShown) return;
     var c = h('div', 'answerchip', '答案 ' + fmt(M.answer));
     c.style.cssText = 'position:absolute;right:14px;top:14px;font-family:var(--mono);font-size:13px;font-weight:700;color:#0b7a45;background:#e6f6ec;border:1px solid #b7e4c9;border-radius:9px;padding:4px 11px;box-shadow:0 2px 10px rgba(15,157,88,.12);z-index:5';
     $('#canvas').appendChild(c);
@@ -550,6 +700,14 @@
     var frame = run.frames[run.cur];
     var pm = pathMap(run);
     var canvas = $('#canvas');
+    /* clear 会让滚动内容瞬间塌陷、滚动位置被夹回 0，所以先存后还原，执行时视野不跳 */
+    var scL = canvas.scrollLeft, scT = canvas.scrollTop;
+    if (!canvas.__varsScroll) {
+      canvas.__varsScroll = true;
+      canvas.addEventListener('scroll', function () {
+        if (S.varBox && S.varL) placeVars(S.varBox, S.varL);
+      }, { passive: true });
+    }
     clear(canvas);
     var layer = h('div', 'canvas-inner');
     layer.style.padding = '0';
@@ -564,6 +722,7 @@
     else if (st === 'bit') renderBit(M, L, frame, struct, pm);
     else if (st === 'rows') renderRows(M, L, frame, struct, pm);
     else if (st === 'st') renderSt(M, L, frame, struct, pm);
+    else if (st === 'moblk') renderMoblk(M, L, frame, struct, pm);
     renderPtrs(M, L, struct);
     canvas.appendChild(struct);
     renderVars(M);
@@ -572,21 +731,23 @@
     if (S.lv.axis === 'value' && M.axis) { /* handled by array labels */ }
     updateNote(frame, run);
     highlightCode(frame);
-    /* 缩放层最后包：所有子节点（含 l/r 徽章层）一起缩放，避免错位 */
+    /* 缩放层最后包：所有子节点（含 l/r 徽章层）一起缩放，避免错位。
+       用 transform 而不是 zoom：transform 的溢出会算进 scrollWidth / scrollHeight，放大后才能真的滚到数组 */
     if (S.zoom && S.zoom !== 1) {
       var zl = h('div', 'cvz');
-      if (S.zoom > 1) {
-        zl.style.cssText = 'position:absolute;inset:0;zoom:' + S.zoom;
-      } else {
-        /* 缩小时把整层缩小并居中：left/top 会被 zoom 一起缩放，所以要除以 zoom 补偿 */
-        var zw = canvas.clientWidth, zh = canvas.clientHeight;
-        zl.style.cssText = 'position:absolute;left:' + Math.round(zw * (1 - S.zoom) / (2 * S.zoom)) + 'px;top:' +
-          Math.round(zh * (1 - S.zoom) / (2 * S.zoom)) + 'px;width:' + zw + 'px;height:' + zh + 'px;zoom:' + S.zoom;
-      }
+      var zw = canvas.clientWidth, zh = canvas.clientHeight;
+      var zx = S.zoom > 1 ? 0 : Math.round(zw * (1 - S.zoom) / 2);
+      var zy = S.zoom > 1 ? 0 : Math.round(zh * (1 - S.zoom) / 2);
+      zl.style.cssText = 'position:absolute;left:' + zx + 'px;top:' + zy + 'px;width:' + zw + 'px;height:' + zh + 'px;transform:scale(' + S.zoom + ');transform-origin:0 0';
       var kids = [].slice.call(canvas.children);
       canvas.appendChild(zl);
       kids.forEach(function (k) { zl.appendChild(k); });
     }
+    if (!S.demo) renderQueue();
+    if (canvas.scrollLeft !== scL) canvas.scrollLeft = scL;
+    if (canvas.scrollTop !== scT) canvas.scrollTop = scT;
+    /* clear 期间滚动被夹回 0，变量芯片是照夹回去之后的位置摆的，这里补一次 */
+    if (S.varBox && S.varL) placeVars(S.varBox, S.varL);
   }
 
 
@@ -945,30 +1106,32 @@
     applyBtn.id = 'apply';
     applyBtn.addEventListener('click', applyAll);
     g1.appendChild(applyBtn);
-    var preBtn = h('button', 'btn');
-    preBtn.id = 'pre';
-    preBtn.textContent = '预处理 · 从头播一遍';
-    preBtn.addEventListener('click', preprocess);
-    g1.appendChild(preBtn);
-    var preNote = h('div', 'tiny', '应用 = 直接算好；预处理 = 从第 0 帧播一遍');
+    var preNote = h('div', 'tiny', '应用 = 改数组；建表 / 建树在队列的「预处理」那一格里跑');
     g1.appendChild(preNote);
     var note = h('div', 'tiny'); note.id = 'datanote';
     g1.appendChild(note);
     ops.appendChild(g1);
 
     var g2 = h('div', 'grp');
-    var gh2 = h('div', 'grp-h', '查询');
-    gh2.appendChild(h('span', 'hint', '回车执行'));
+    var gh2 = h('div', 'grp-h', '操作队列');
+    gh2.appendChild(h('span', 'hint', '一行一条'));
     g2.appendChild(gh2);
-    var il = h('div', 'inputline');
-    var inp = h('input'); inp.id = 'cmd'; inp.placeholder = 'q 2,8';
-    inp.autocomplete = 'off';
-    var runBtn = h('button', 'btn primary', '执行');
-    runBtn.id = 'run';
-    il.appendChild(inp); il.appendChild(runBtn);
-    g2.appendChild(il);
+    var qta = h('textarea', 'opsline');
+    qta.id = 'opsline'; qta.rows = 5; qta.spellcheck = false;
+    qta.placeholder = 'q 2,8\nq 1,8\nm 3,9\nm 2,5,3';
+    g2.appendChild(qta);
     var fmtBox = h('div', 'fmt'); fmtBox.id = 'fmt';
     g2.appendChild(fmtBox);
+    var qrow = h('div', 'qrow');
+    var bPrev = h('button', 'btn', '上一步'); bPrev.id = 'qprev';
+    bPrev.addEventListener('click', function () { qSelTo(S.qsel - 1); });
+    var bRun = h('button', 'btn primary', '执行'); bRun.id = 'runq';
+    bRun.addEventListener('click', runQueue);
+    var bNext = h('button', 'btn', '下一步'); bNext.id = 'qnext';
+    bNext.addEventListener('click', function () { qSelTo(S.qsel + 1); });
+    qrow.appendChild(bPrev); qrow.appendChild(bRun); qrow.appendChild(bNext);
+    g2.appendChild(qrow);
+    g2.appendChild(h('div', 'tiny', '第一次点「执行」= 把这几行载入画布；之后点「执行」= 跑选中的那一格（Ctrl+Enter 同样）'));
     var out = h('div', 'out'); out.id = 'out';
     g2.appendChild(out);
     ops.appendChild(g2);
@@ -987,10 +1150,11 @@
 
     ta.addEventListener('input', function () { checkData(); });
     ta.addEventListener('blur', function () { normalizeData(); });
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); execCmd(); }
+    qta.value = S.queueText != null ? S.queueText : opsToText(S.live.ops);
+    qta.addEventListener('input', function () { S.queueText = qta.value; S.queueDirty = true; qta.classList.remove('bad'); });
+    qta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runQueue(); }
     });
-    runBtn.addEventListener('click', execCmd);
     renderFmt(lv);
     renderData();
     checkData();
@@ -1057,6 +1221,14 @@
     return 'm ' + o.l + ',' + o.r + ',' + o.x;
   }
 
+  function insertLine(txt) {
+    var ta = document.getElementById('opsline'); if (!ta) return;
+    var v = ta.value.replace(/\s+$/, '');
+    ta.value = (v ? v + '\n' : '') + txt;
+    S.queueText = ta.value; S.queueDirty = true; ta.classList.remove('bad');
+    ta.focus();
+  }
+
   function renderFmt(lv) {
     var box = document.getElementById('fmt'); if (!box) return; clear(box);
     var allowed = curAlgo().cmds || lv.cmds || ['query'];
@@ -1071,12 +1243,12 @@
       var ok = allowed.indexOf(d.k) >= 0;
       var line = h('div', ok ? '' : 'off');
       var a = h('span', 'l', d.sample);
-      if (ok) a.addEventListener('click', function () { var i = document.getElementById('cmd'); i.value = d.sample; i.focus(); });
+      if (ok) a.addEventListener('click', function () { insertLine(d.sample); });
       line.appendChild(a);
       line.appendChild(document.createTextNode('  ' + d.desc + (ok ? '' : (narrow ? '（这个算法不支持）' : '（本关不支持）'))));
       box.appendChild(line);
     });
-    var tip = h('div', 'tiny', 'q = 查询，m = 修改；参数 2 个是区间/单点，3 个是第 k 小/区间加；下标 1 起、含两端');
+    var tip = h('div', 'tiny', 'q = 查询，m = 修改；参数 2 个是区间/单点，3 个是第 k 小/区间加；下标 1 起、含两端。可以写多行，一行一条');
     box.appendChild(tip);
   }
 
@@ -1131,48 +1303,244 @@
 
   function applyAll() {
     var ta = document.getElementById('dataline'); if (!ta) return;
-    S.cmpScope = { build: true };
+    pause();
     var r = parseData(ta.value);
     if (!r.ok) { checkData(); return; }
     S.live.data = r.data.slice();
-    S.live.ops = [];
     S.result = null;
-    resetRun(S.live.data, S.live.ops);
-    renderData(); checkData(); renderOut();
+    var q = readQueue();
+    if (!q.ok) {
+      S.live.ops = [];
+      if (q.el) { q.el.classList.add('bad'); q.el.value = ''; }
+      S.queueText = '';
+      resetRun(S.live.data, S.live.ops);
+      renderOut({ err: q.err + ' —— 队列已清空' });
+    } else {
+      if (q.el) q.el.classList.remove('bad');
+      S.live.ops = q.ops;
+      S.queueDirty = false;
+      resetRun(S.live.data, S.live.ops);
+      renderOut();
+    }
+    renderData(); checkData();
     if (S.compare) drawCompare();
   }
 
-  function execCmd() {
-    var inp = document.getElementById('cmd'); if (!inp) return;
-    var raw = inp.value.trim();
-    if (!raw) { inp.focus(); return; }
-    var cmds = curAlgo().cmds || S.lv.cmds || ['query'];
-    var r = parseCmd(raw, S.live.data.length, cmds);
-    if (r && r.err) r.err = r.err.replace('本关不支持', (curAlgo().cmds ? '当前算法不支持' : '本关不支持'));
-    if (r.err) {
-      inp.classList.add('bad');
-      renderOut({ err: raw + ' —— ' + r.err });
+  /* ---------------- 操作队列 ---------------- */
+  var OFFLINE = { 'a1.mo': 1, 'a2.mo': 1, 'b1.mo': 1, 'b2.mo': 1, 'b3.mo': 1 };
+
+  function isOffline() { var ac = curAlgo(); return !!(ac && OFFLINE[ac.key]); }
+
+  function opCmd(o) {
+    if (!o) return '';
+    if (o.kind === 'query') return 'q ' + o.l + ' ' + o.r + (o.k != null ? ' ' + o.k : '');
+    if (o.kind === 'point') return 'm ' + o.l + ' ' + o.x;
+    return 'm ' + o.l + ' ' + o.r + ' ' + o.x;
+  }
+
+  function opsToText(list) {
+    return (list || []).map(opCmd).filter(function (t) { return t; }).join('\n');
+  }
+
+  /* 把帧序列切成「预处理 + 一条条操作」的段 */
+  function buildSegs() {
+    var list = [];
+    var bb = buildBounds(S.frames);
+    if (bb) {
+      var visits = countVisits(S.frames, bb, null).total;
+      var off = isOffline();
+      if (visits > 0 || off) list.push({ kind: 'pre', oi: null, start: bb.start, end: bb.end, visits: visits });
+    }
+    opBounds(S.frames).slice().sort(function (x, y) { return x.start - y.start; }).forEach(function (r) {
+      list.push({ kind: 'op', oi: r.oi, start: r.start, end: r.end, tagged: r.tagged });
+    });
+    return list;
+  }
+
+  /* 离线算法预处理前按输入顺序摆，预处理后按真正的执行顺序摆 */
+  function orderQueue() {
+    var pre = null, ops = [];
+    (S.segs || []).forEach(function (sg) { if (sg.kind === 'pre') pre = sg; else ops.push(sg); });
+    if (!S.moReordered) ops.sort(function (x, y) { return x.oi - y.oi; });
+    S.qlist = (pre ? [pre] : []).concat(ops);
+  }
+
+  function rebuildQueue() {
+    S.segs = buildSegs();
+    S.qans = {};
+    S.preDone = false;
+    S.moReordered = false;
+    orderQueue();
+    S.qsel = 0;
+    setTL(S.qlist[0]);
+  }
+
+  function setTL(seg) {
+    if (!seg) S.tl = { s: 0, e: Math.max(0, S.frames.length - 1) };
+    else S.tl = { s: seg.start, e: Math.max(seg.start, seg.end) };
+    buildDots(); updateTimeline();
+  }
+
+  function previewAt(i) {
+    var seg = S.qlist && S.qlist[i];
+    if (!seg) return S.frames.length ? S.frames.length - 1 : 0;
+    return seg.start - 1;
+  }
+
+  function previewTo(i) {
+    S.cur = Math.max(-1, Math.min(S.frames.length - 1, i));
+    render(); updateTimeline();
+  }
+
+  function segSteps(seg) {
+    var c = 0;
+    for (var i = seg.start; i <= seg.end; i++) if (isVisit(S.frames[i])) c++;
+    return c;
+  }
+
+  function qSelTo(i) {
+    if (!S.qlist || !S.qlist.length) return;
+    i = Math.max(0, Math.min(S.qlist.length - 1, i));
+    pause();
+    var seg = S.qlist[i];
+    for (var k = i; k < S.qlist.length; k++) {
+      var s2 = S.qlist[k];
+      if (s2.kind === 'op') delete S.qans[s2.oi];
+    }
+    if (seg.kind === 'pre') {
+      S.preDone = false;
+      if (S.moReordered) { S.moReordered = false; orderQueue(); i = 0; seg = S.qlist[0]; }
+    }
+    S.qsel = i;
+    S.result = null;
+    previewTo(previewAt(i));
+    setTL(S.qlist[i]);
+    renderOut();
+    renderQueue();
+    if (S.compare) { S.cmpScope = seg.kind === 'pre' ? { build: true } : { oi: seg.oi }; drawCompare(); }
+  }
+
+  function readQueue() {
+    var ta = document.getElementById('opsline');
+    var n = S.live.data.length;
+    var ac = curAlgo();
+    var allowed = ac.cmds || S.lv.cmds || ['query'];
+    var lines = (ta ? ta.value : '').split(/\r?\n/);
+    var ops = [], errs = [];
+    lines.forEach(function (line, i) {
+      var raw = line.trim(); if (!raw) return;
+      var r = parseCmd(raw, n, allowed);
+      if (r && r.err) errs.push('第 ' + (i + 1) + ' 行「' + raw + '」：' + r.err.replace('本关不支持', ac.cmds ? '当前算法不支持' : '本关不支持'));
+      else if (r) ops.push(r);
+    });
+    if (errs.length) return { ok: false, ops: [], err: errs[0] + (errs.length > 1 ? '（另有 ' + (errs.length - 1) + ' 处错误）' : ''), el: ta };
+    return { ok: true, ops: ops, el: ta };
+  }
+
+  function loadQueue() {
+    var ta = document.getElementById('opsline'); if (!ta) return;
+    var r = readQueue();
+    if (!r.ok) { ta.classList.add('bad'); renderOut({ err: r.err }); return; }
+    ta.classList.remove('bad');
+    S.live.ops = r.ops;
+    S.queueDirty = false;
+    S.result = null;
+    resetRun(S.live.data, S.live.ops);
+    renderOut();
+    if (S.compare) drawCompare();
+  }
+
+  function runQueue() {
+    if (!S.qlist || S.queueDirty) { loadQueue(); return; }
+    execSelected();
+  }
+
+  function execSelected() {
+    if (!S.qlist || !S.qlist.length) return;
+    var seg = S.qlist[S.qsel]; if (!seg) return;
+    if (seg.kind === 'op' && isOffline() && !S.preDone) {
+      renderOut({ err: '先执行「预处理」——' + curAlgo().name + ' 是离线算法，要先把询问排好序' });
       return;
     }
-    inp.classList.remove('bad');
-    inp.value = '';
-    S.lastCmd = raw;
-    S.live.ops.push(r);
-    if (S.live.ops.length > 24) S.live.ops.shift();
+    pause();
+    S.cmpScope = seg.kind === 'pre' ? { build: true } : { oi: seg.oi };
     S.result = null;
-    var start = 0;
-    try {
-      var pre = ALGS[curAlgo().key].run(S.live.data.slice(), S.live.ops.slice(0, -1), S.lv);
-      start = pre.frames.length;
-    } catch (e) { start = 0; }
-    resetRun(S.live.data, S.live.ops);
-    var oi = S.live.ops.length - 1, ts = taggedStart(S.frames, oi);
-    if (ts >= 0) start = ts;
-    S.pending = { cmd: raw, op: r, start: start, oi: oi };
-    S.cmpScope = { oi: oi };
-    goto(start);
-    if (S.cur < S.frames.length - 1) { renderOut({ wait: true }); play(); }
+    if (seg.kind === 'op') delete S.qans[seg.oi];
+    setTL(seg);
+    previewTo(previewAt(S.qsel));
+    if (seg.start >= seg.end) { S.onUntil = null; afterSeg(seg); return; }
+    S.onUntil = function () { afterSeg(seg); };
+    playUntil(seg.end);
+    renderQueue();
+  }
+
+  function afterSeg(seg) {
+    S.onUntil = null;
+    pause();
+    var v = null, at = -1;
+    for (var i = seg.start; i <= seg.end; i++) {
+      var f = S.frames[i];
+      if (f && f.k === 'answer') { v = f.v; at = i; }
+    }
+    var steps = segSteps(seg);
+    if (seg.kind === 'pre') {
+      S.preDone = true;
+      if (isOffline()) { S.moReordered = true; orderQueue(); }
+      renderOut({ pre: true, steps: steps });
+    } else {
+      var o = S.live.ops[seg.oi];
+      if (v == null) {
+        S.qans[seg.oi] = null;
+        if (o && o.kind === 'query') {
+          var hint = '';
+          for (var j = seg.end; j >= seg.start; j--) if (S.frames[j].k === 'note' && S.frames[j].note) { hint = S.frames[j].note; break; }
+          if (hint.length > 46) hint = hint.slice(0, 46) + '…';
+          renderOut({ noans: opText(o) + ' —— 这个算法不回答' + (hint ? '：' + hint : '') });
+        } else {
+          renderOut({ done: opText(o) });
+        }
+      }
+      else {
+        S.qans[seg.oi] = v;
+        S.result = { cmd: opText(o), value: v, steps: steps, algo: curAlgo().name };
+        renderOut();
+      }
+    }
+    if (at >= 0) { S.cur = at; render(); updateTimeline(); }
+    var next = S.qsel + 1;
+    if (next < S.qlist.length) S.qsel = next;
+    renderQueue();
     if (S.compare) drawCompare();
+  }
+
+  /* 画布右上角的操作方框：一条操作一格，询问旁边留一个答案小格 */
+  function renderQueue() {
+    if (S.demo) return;
+    if (document.body && document.body.classList.contains('demo-body')) return;
+    var cv = document.getElementById('canvas'); if (!cv) return;
+    var old = document.getElementById('opq'); if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!S.qlist || !S.qlist.length) return;
+    var box = h('div', 'opq'); box.id = 'opq';
+    /* 挂在画布外面（.stage 上），画布缩放 / 滚动时方框不动 */
+    box.style.top = Math.max(10, cv.offsetTop + 10) + 'px';
+    box.appendChild(h('div', 'opq-h', '操作队列'));
+    S.qlist.forEach(function (seg, i) {
+      var b = h('div', 'opbox' + (seg.kind === 'pre' ? ' pre' : ''));
+      if (i === S.qsel) b.classList.add('on');
+      var done = seg.kind === 'pre' ? S.preDone : (S.qans[seg.oi] !== undefined);
+      if (done) b.classList.add('done');
+      b.appendChild(h('span', 'ono', String(i + 1)));
+      b.appendChild(h('span', 'otxt', seg.kind === 'pre' ? '预处理' : opText(S.live.ops[seg.oi])));
+      var o = seg.kind === 'op' ? S.live.ops[seg.oi] : null;
+      if (o && o.kind === 'query') {
+        var v = S.qans[seg.oi];
+        b.appendChild(h('div', 'ansbox' + (v == null ? ' empty' : ''), v == null ? '' : fmt(v)));
+      }
+      b.addEventListener('click', function () { qSelTo(i); });
+      box.appendChild(b);
+    });
+    var host = cv.parentNode || cv;
+    host.appendChild(box);
   }
 
   function renderOut(o) {
@@ -1183,10 +1551,17 @@
     if (o && o.done) {
       box.classList.add('done');
       box.appendChild(h('div', 'od', '✓ ' + o.done + ' —— 已写进数组'));
-      box.appendChild(h('div', 'oi2', '接着发一条查询，看看现在的结果'));
+      box.appendChild(h('div', 'oi2', '接着点「执行」跑队列里的下一条'));
       return;
     }
-    if (!S.result) { box.classList.add('idle'); box.appendChild(h('div', 'oi', '执行一条查询，结果会出现在这里')); return; }
+    if (o && o.noans) { box.classList.add('err'); box.appendChild(h('div', 'oe', '✕ ' + o.noans)); return; }
+    if (o && o.pre) {
+      box.classList.add('done');
+      box.appendChild(h('div', 'od', '✓ 预处理完成 · ' + o.steps + ' 步'));
+      box.appendChild(h('div', 'oi2', '接着执行队列里的下一条操作'));
+      return;
+    }
+    if (!S.result) { box.classList.add('idle'); box.appendChild(h('div', 'oi', '点「执行」跑队列里选中的那一格，结果显示在这里')); return; }
     var r = S.result;
     box.appendChild(h('div', 'oh', '输出'));
     var row = h('div', 'orow');
@@ -1196,33 +1571,6 @@
     meta.appendChild(h('div', 'os', r.steps + ' 步' + (r.steps ? '' : '（没访问节点）') + ' · ' + r.algo));
     row.appendChild(meta);
     box.appendChild(row);
-  }
-
-  function finishRun() {
-    if (!S.pending) return;
-    var p = S.pending; S.pending = null;
-    var v = null, at = -1;
-    if (p.oi != null) {
-      for (var t = 0; t < S.frames.length; t++) {
-        if (S.frames[t].k === 'answer' && S.frames[t].oi === p.oi) { v = S.frames[t].v; at = t; break; }
-      }
-    }
-    if (v == null) for (var i = S.frames.length - 1; i >= (p.start || 0); i--) if (S.frames[i].k === 'answer') { v = S.frames[i].v; at = i; break; }
-    if (v == null) {
-      if (p.op && p.op.kind !== 'query') { renderOut({ done: p.cmd }); return; }
-      var nx = S.lv.algos[S.ai + 1];
-      var hint = '';
-      for (var j = S.frames.length - 1; j >= (p.start || 0); j--) {
-        if (S.frames[j].k === 'note' && S.frames[j].note) { hint = S.frames[j].note; break; }
-      }
-      if (hint.length > 42) hint = hint.slice(0, 42) + '…';
-      renderOut({ err: '「' + p.cmd + '」这个算法不回答' + (hint ? '：' + hint : (nx ? '，切到「' + nx.name + '」' : '')) });
-      return;
-    }
-    var stp = (p.oi != null && taggedRun(S.frames)) ? opVisits(S.frames, p.oi) : visitCount(S.frames, p.start || 0);
-    S.result = { cmd: p.cmd, value: v, steps: stp, algo: curAlgo().name };
-    if (at >= 0 && at !== S.cur) { S.cur = at; render(); updateTimeline(); }
-    renderOut();
   }
 
   /* ---------------- compare ---------------- */
@@ -1269,12 +1617,12 @@
     var tl = $('#timeline'); clear(tl);
 
     var ctl = h('div', 'tl-ctl');
-    ctl.appendChild(iconBtn('⏮', function () { goto(0); })).title = '回到开头';
+    ctl.appendChild(iconBtn('⏮', function () { var t = S.tl || { s: 0 }; goto(t.s); })).title = '回到这一段开头';
     ctl.appendChild(iconBtn('‹', function () { step(-1); })).title = '上一步（←）';
     var bPlay = iconBtn('▶', togglePlay); bPlay.classList.add('play');
     ctl.appendChild(bPlay);
     ctl.appendChild(iconBtn('›', function () { step(1); })).title = '下一步（→）';
-    ctl.appendChild(iconBtn('⏭', function () { goto(S.frames.length - 1); })).title = '跳到结尾';
+    ctl.appendChild(iconBtn('⏭', function () { var t = S.tl || { e: S.frames.length - 1 }; goto(t.e); })).title = '跳到这一段结尾';
     tl.appendChild(ctl);
 
     var body = h('div', 'tl-body');
@@ -1308,7 +1656,8 @@
     function seekTo(clientX) {
       var r = track.getBoundingClientRect();
       var p = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-      goto(Math.round(p * (S.frames.length - 1)));
+      var t = S.tl || { s: 0, e: S.frames.length - 1 };
+      goto(Math.round(t.s + p * (t.e - t.s)));
     }
     track.addEventListener('pointerdown', function (e) {
       dragging = true; pause();
@@ -1330,7 +1679,8 @@
 
   function step(d) {
     pause(); S.until = null;
-    goto(S.cur + d);
+    var t = S.tl || { s: 0, e: S.frames.length - 1 };
+    goto(Math.max(t.s, Math.min(t.e, S.cur + d)));
   }
 
   function iconBtn(txt, fn) { var b = h('button', null, txt); b.addEventListener('click', fn); return b; }
@@ -1340,14 +1690,17 @@
     clear(box); S.dotEls = [];
     var n = S.frames.length;
     if (!n) return;
+    var t = S.tl || { s: 0, e: n - 1 };
+    var s0 = Math.max(0, Math.min(n - 1, t.s)), e0 = Math.max(s0, Math.min(n - 1, t.e));
+    var span = Math.max(1, e0 - s0);
     var list = [];
-    for (var i = 0; i < n; i++) if (isVisit(S.frames[i])) list.push(i);
+    for (var i = s0; i <= e0; i++) if (isVisit(S.frames[i])) list.push(i);
     var stride = list.length > 600 ? Math.ceil(list.length / 600) : 1;
     for (var k = 0; k < list.length; k += stride) {
       var idx = list[k];
       var d = h('i', 'dot');
       d.setAttribute('data-i', String(idx));
-      d.style.left = (n <= 1 ? 0 : Math.round(idx / (n - 1) * 10000) / 100) + '%';
+      d.style.left = (Math.round((idx - s0) / span * 10000) / 100) + '%';
       box.appendChild(d);
       S.dotEls.push(d);
     }
@@ -1364,7 +1717,9 @@
 
   function updateTimeline() {
     var n = S.frames.length;
-    var p = n <= 1 ? 0 : S.cur / (n - 1);
+    var t = S.tl || { s: 0, e: n - 1 };
+    var span = Math.max(1, t.e - t.s);
+    var p = Math.max(0, Math.min(1, (S.cur - t.s) / span));
     var fill = document.getElementById('fill'), knob = document.getElementById('knob');
     if (!fill) return;
     fill.style.width = (p * 100) + '%';
@@ -1400,7 +1755,6 @@
       return;
     }
     render(); updateTimeline();
-    if (S.cur >= S.frames.length - 1) finishRun();
   }
 
   function jumpMark(m) {
@@ -1410,7 +1764,7 @@
 
   function togglePlay() { if (S.playing) pause(); else play(); }
 
-  function play() { playUntil(S.frames.length - 1); }
+  function play() { var t = S.tl || { e: S.frames.length - 1 }; playUntil(t.e); }
 
   function playUntil(end) {
     if (S.playing) return;
@@ -1426,31 +1780,12 @@
     var end = S.until != null ? S.until : S.frames.length - 1;
     S.timer = setTimeout(function () {
       if (S.cur < end) { goto(S.cur + 1); tick(); }
-      else { pause(); }
+      else {
+        pause();
+        var cb = S.onUntil; S.onUntil = null;
+        if (cb) cb();
+      }
     }, 240 / S.speed);
-  }
-
-  /* 预处理：从第 0 帧播到预处理结束（建表 / 建树的最后一帧） */
-  function buildSpan(frames) {
-    var bb = buildBounds(frames);
-    if (!bb) return null;
-    if (countVisits(frames, bb, null).total === 0) return null;
-    return { s: bb.start, e: bb.end };
-  }
-
-  function preprocess() {
-    pause();
-    var sp = buildSpan(S.frames);
-    if (!sp) {
-      renderOut({ err: '「' + curAlgo().name + '」没有预处理过程——它从你的第一条指令才开始动手' });
-      return;
-    }
-    S.cmpScope = { build: true };
-    S.result = null; renderOut();
-    goto(sp.s);
-    if (S.cur >= sp.e) { if (S.compare) drawCompare(); return; }
-    playUntil(sp.e);
-    if (S.compare) drawCompare();
   }
 
   function pause() {
@@ -1470,16 +1805,11 @@
     var algo = S.lv.algos[S.ai];
     var res = ALGS[algo.key].run(data.slice(), clone(ops), S.lv);
     S.base = res.base; S.frames = res.frames;
-    if (!S.frames.length) S.frames.push({ k: 'note', line: 0, note: '还没有指令 —— 在右侧输入一条，例如 ' + (EXAMPLES[curAlgo().cmds ? curAlgo().cmds[0] : 'query'] || 'q l r') });
-    var rest = 0;
-    var stc = (algo && algo.struct) || 'array';
-    for (var i = 0; i < S.frames.length; i++) if (S.frames[i].m === 'build') rest = i;
-    if (stc === 'array') {
-      for (var j = 0; j < S.frames.length; j++) if (S.frames[j].k === 'ptr') { rest = j; break; }
-    }
-    S.cur = rest;
+    if (!S.frames.length) S.frames.push({ k: 'note', line: 0, note: '还没有指令 —— 在右边的「操作队列」里写几行，例如 ' + (EXAMPLES[curAlgo().cmds ? curAlgo().cmds[0] : 'query'] || 'q l r') });
+    rebuildQueue();
+    S.cur = previewAt(0);
     buildDots();
-    render(); updateTimeline();
+    render(); updateTimeline(); renderQueue();
   }
 
   var INTRO_KEY = 'interval-lab.intro.v2';
@@ -1505,7 +1835,7 @@
     var cols = [
       ['left', '左侧', '算法讲解', '这一关要解决什么问题、当前这个算法怎么做、伪代码与复杂度。点讲解里的任意一段，画布会跳到对应的那一步。'],
       ['mid', '中间', '数据可视化', '上面是结构（树 / 块 / 表），下面是数组，同一列对应同一下标。走过的节点会留下淡蓝色，当前这一步再叠上读 / 写 / 标记的颜色。'],
-      ['right', '右侧', '改数据、下指令', '上面改初始数组，下面输入一条指令再点执行；动画播完，结果出现在输入框下面。底部的进度条可以拖着回看任意一步。']
+      ['right', '右侧', '改数据、排操作', '上面改初始数组；下面把要做的操作一行一条写进「操作队列」，点执行先把它摆成画布右上角的一排方框，再一格一格执行——询问的答案会填进方框右边的小格。底部的进度条只显示当前这一格。']
     ];
     cols.forEach(function (c) {
       var box = h('div', 'ic ic-' + c[0]);
@@ -1547,6 +1877,16 @@
 
   /* 全站一条主线：按关卡顺序，把每关的算法一个接一个串起来 */
   var CHAIN_ORDER = ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4'];
+  /* 两关之间插一页「问题变了」：挂在源关卡上——看完它的最后一个算法往下翻先看这一页，从下一关的首个算法也能翻回来 */
+  var SCENE_GAP = {
+    a1: { href: 'scene-dyn.html', short: '问题变了', title: '静态 → 动态' },
+    a2: { href: 'scene-add.html', short: '改成整段加', title: '改一个点 → 改一整段' },
+    a3: { href: 'scene-persist.html', short: '要回看历史', title: '只看当前 → 要能回看版本' },
+    a4: { href: 'scene-sum.html', short: '换成区间和', title: '最大值 → 区间和' },
+    b1: { href: 'scene-bit.html', short: '要能改一个数', title: '数组不动 → 允许单点修改' },
+    b2: { href: 'scene-range-add.html', short: '改成区间加', title: '单点改 → 整段加' },
+    b3: { href: 'scene-persist-b.html', short: '换合并函数', title: '区间加 → 版本' }
+  };
   function chainList() {
     var out = [];
     CHAIN_ORDER.forEach(function (id) {
@@ -1571,12 +1911,14 @@
     var pg = h('div', 'pager');
     var C = chainList(), pos = chainPos(lv);
     var prev = pos > 0 ? C[pos - 1] : null, next = pos < C.length - 1 ? C[pos + 1] : null;
+    var fwdGap = (next && next.l !== lv.id) ? (SCENE_GAP[lv.id] || null) : null;
+    var backGap = (prev && prev.l !== lv.id) ? (SCENE_GAP[prev.l] || null) : null;
     var pa = h('a', 'prev', prev ? '← 上一页' : '← 返回首页');
-    pa.href = prev ? 'demo.html?l=' + prev.l + '&a=' + prev.a : 'index.html';
-    pa.title = prev ? ('上一个：' + prev.lv.short + ' · ' + prev.name) : '回到首页';
-    var na = h('a', 'primary', next ? ('下一页 · ' + next.name + ' →') : '回到首页 →');
-    na.href = next ? 'demo.html?l=' + next.l + '&a=' + next.a : 'index.html';
-    na.title = next ? ('下一个：' + next.lv.short + ' · ' + next.name + '（全程第 ' + (pos + 2) + ' / ' + C.length + ' 个）') : ('全程 ' + C.length + ' 个算法看完了，回到首页');
+    pa.href = backGap ? backGap.href : (prev ? 'demo.html?l=' + prev.l + '&a=' + prev.a : 'index.html');
+    pa.title = backGap ? ('上一页：问题变了（' + backGap.title + '）') : (prev ? ('上一个：' + prev.lv.short + ' · ' + prev.name) : '回到首页');
+    var na = h('a', 'primary', next ? ('下一页 · ' + (fwdGap ? fwdGap.short : next.name) + ' →') : '回到首页 →');
+    na.href = fwdGap ? fwdGap.href : (next ? 'demo.html?l=' + next.l + '&a=' + next.a : 'index.html');
+    na.title = fwdGap ? ('下一页：问题变了（' + fwdGap.title + '）') : (next ? ('下一个：' + next.lv.short + ' · ' + next.name + '（全程第 ' + (pos + 2) + ' / ' + C.length + ' 个）') : ('全程 ' + C.length + ' 个算法看完了，回到首页'));
     pg.appendChild(pa); pg.appendChild(na);
     top.appendChild(pg);
 
@@ -1661,6 +2003,29 @@
     mountZoom(document.querySelector('.dp-stage'));
   }
 
+  /* 缩放后把「数组这一行」滚到画布正中：放大时结构可能跑到视口外，但数字始终在眼前 */
+  function centerOnArray() {
+    var cv = document.getElementById('canvas'); if (!cv) return;
+    var els = cv.querySelectorAll('.arraywrap .cell');
+    if (!els.length) els = cv.querySelectorAll('.struct > *');
+    if (!els.length) return;
+    var cb = cv.getBoundingClientRect();
+    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    for (var i = 0; i < els.length; i++) {
+      var r = els[i].getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      if (r.left < minx) minx = r.left;
+      if (r.right > maxx) maxx = r.right;
+      if (r.top < miny) miny = r.top;
+      if (r.bottom > maxy) maxy = r.bottom;
+    }
+    if (minx > maxx) return;
+    var cx = (minx + maxx) / 2 - cb.left + cv.scrollLeft;
+    var cy = (miny + maxy) / 2 - cb.top + cv.scrollTop;
+    cv.scrollLeft = Math.max(0, cx - cv.clientWidth / 2);
+    cv.scrollTop = Math.max(0, cy - cv.clientHeight / 2);
+  }
+
   function mountZoom(host) {
     if (!host) return;
     var bar = host.querySelector('.dp-zoom');
@@ -1682,11 +2047,7 @@
       zr.value = String(v);
       if (zv) zv.textContent = v + '%';
       render();
-      var cv = document.getElementById('canvas');
-      if (cv) {
-        cv.scrollLeft = Math.max(0, (cv.scrollWidth - cv.clientWidth) / 2);
-        cv.scrollTop = Math.max(0, (cv.scrollHeight - cv.clientHeight) / 2);
-      }
+      centerOnArray();
     }
     zr.addEventListener('input', function () { setZoom(+zr.value); });
     var zi = bar.querySelector('#zin'), zo = bar.querySelector('#zout');
@@ -1695,7 +2056,17 @@
   }
 
   function state_init(data, ops) {
-    S.live = { data: data.slice(), ops: clone(ops) };
+    /* 预设操作也要过一遍指令集：当前算法不支持的先丢掉，免得队列里混进跑不动的行 */
+    var allowed0 = curAlgo().cmds || S.lv.cmds || ['query'];
+    ops = clone(ops).filter(function (o) {
+      var kind = o.kind === 'query' ? (o.k != null ? 'kth' : 'query') : o.kind;
+      return allowed0.indexOf(kind) >= 0;
+    });
+    S.live = { data: data.slice(), ops: ops };
+    S.queueText = opsToText(S.live.ops);
+    S.queueDirty = false;
+    var ta = document.getElementById('opsline');
+    if (ta) ta.value = S.queueText;
     resetRun(S.live.data, S.live.ops);
     renderData(); checkData(); renderOut();
   }

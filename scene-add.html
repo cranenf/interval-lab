@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="a2.html?lab=1&a=2" title="上一页：单点修改 · 区间最大 · 线段树">← 上一页</a>
+    <a class="primary" href="demo.html?l=a3" title="下一个：区间加 · 区间最大">下一页 · 区间加 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">A 树 · 区间最大 · 改一个点 → 改一整段</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneAdd">
+    <div class="scene-inner">
+      <div class="kicker">第 2 关 → 第 3 关</div>
+      <h1>改一个数还好，<br>改一整段呢？</h1>
+      <p class="lead">还是那 8 个班，还是问「第 2 班到第 5 班谁最高」。<br>只是这一次的通知是：<b>第 2 到第 5 班，平均分一起加 3 分</b>。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell up"><span class="sv">91</span><span class="si">2</span></div>
+          <div class="scell up"><span class="sv">94</span><span class="si">3</span></div>
+          <div class="scell up"><span class="sv">87</span><span class="si">4</span></div>
+          <div class="scell up"><span class="sv">82</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>第 2–5 班，整段 +3</span></div>
+        </div>
+        <div class="cap">改一个数只碰一条链；改一整段，碰的却是一整段 —— 但也许只需要记几个节点</div>
+      </div>
+
+      <p class="lead small">上一关改一个点，顺着一条链 <b>O(log n)</b> 就修好了；现在改一整段，挨个改是 <b>O(n log n)</b>，等于白改。问题变成：整段的加，能不能只记在少数几个「盖得住」的节点上？</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>做法</th><th>区间加 [l, r]</th><th>一次询问</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>挨个加一遍</td><td>O(n)</td><td>O(n)</td></tr>
+          <tr><td>上一关的线段树</td><td>O(n log n)，拆成 n 次单点改</td><td>O(log n)</td></tr>
+          <tr><td class="hl">懒标记线段树</td><td class="hl">O(log n)</td><td class="hl">O(log n)，整段盖住就打标</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=a3">那就别一个个改<span class="arw">→</span></a>
+        <a class="linkbtn" href="a2.html?lab=1&a=2">← 回到上一页：线段树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

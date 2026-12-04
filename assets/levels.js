@@ -18,7 +18,7 @@
     { key: 'a1.brute', struct: 'array', name: '暴力', note: '每次扫一遍' },
     { key: 'a1.block', struct: 'blocks', name: '分块', note: '整块 + 散块' },
     { key: 'a1.st', struct: 'st', name: 'ST 表', note: '两段重叠拼答案' },
-    { key: 'a1.mo', struct: 'array', ptr: true, name: '普通莫队', note: '离线排序，指针滑动' },
+    { key: 'a1.mo', struct: 'moblk', ptr: true, name: '莫队 + 值域分块', note: '离线排序；最大值靠值域计数维持' },
     { key: 'a1.seg', struct: 'tree', name: '线段树', note: 'O(log n) 拆分区间' }
   ],
       question: { op: '无，数组不变', input: 'a[1..n] 和若干 [l,r]', output: 'max(a[l..r])' },
@@ -28,7 +28,7 @@
         { text: '两段允许重叠，因为 max 重复算不影响结果——这叫「可重复贡献」。', to: 'query' },
         { text: '线段树：每个节点存自己区间的最大值，询问拆成 O(log n) 个节点。', to: 'query' },
         { text: '分块：整块直接取块内最大值，两端散块单独扫，O(√n)。', to: 'query' },
-        { text: '莫队：把询问离线排序，让左右指针缓慢滑动，总移动量 O(n√n)。', to: 'build' }
+        { text: '莫队：把询问离线排序，让左右指针缓慢滑动，总移动量 O(n√n)。但 max 不像 sum 那样能直接减——删掉的正好是最大值时，一个变量就卡住了，所以这里再加一张值域计数表：每个出现过的数一个节点，节点上写着这个数、下面写着它在窗口里出现了几次；删到 0 节点就消失，从 0 变 1 就冒出一个新节点，删除最大值时从高往低找第一个还有数的值，O(√V) 找回新的最大值。', to: 'build' }
       ],
       code: [
         'query(u, l, r):',
@@ -46,7 +46,7 @@
         ['ST 表', 'O(n log n)', 'O(1)', 'O(n) 重建'],
         ['线段树', 'O(n)', 'O(log n)', 'O(log n)'],
         ['分块', 'O(n)', 'O(√n)', 'O(√n)'],
-        ['普通莫队', 'O(n√n) 总', '均摊 O(√n)', '不支持']
+        ['莫队 + 值域分块', 'O(n√n) 总', '均摊 O(√n) + O(√V)', '不支持']
       ],
       pitfalls: [
         'ST 表的 k 是 floor(log2(len))，漏了这一步会把区间算短',
@@ -68,7 +68,7 @@
       preset: [{ kind: 'point', l: 4, x: 8 }, { kind: 'query', l: 1, r: 8 }, { kind: 'point', l: 2, x: 0 }, { kind: 'query', l: 2, r: 5 }],
       algos: [
     { key: 'a2.block', struct: 'blocks', name: '分块', note: '只重算一个块' },
-    { key: 'a2.mo', struct: 'array', ptr: true, name: '带修莫队', note: 'L / R / T 三指针' },
+    { key: 'a2.mo', struct: 'moblk', ptr: true, name: '带修莫队', note: 'L / R / T 三指针' },
     { key: 'a2.seg', struct: 'tree', name: '线段树', note: '只重算一条链' }
   ],
       question: { op: 'm x y 单点修改', input: 'a[1..n]，修改与询问交替', output: '每次询问的 max' },
@@ -210,7 +210,7 @@
       algos: [
     { key: 'b1.prefix', struct: 'rows', name: '前缀和', note: 'O(1) 询问' },
     { key: 'b1.block', struct: 'blocks', name: '分块', note: '整块加和' },
-    { key: 'b1.mo', struct: 'array', ptr: true, name: '普通莫队', note: '比 max 简单' },
+    { key: 'b1.mo', struct: 'moblk', ptr: true, name: '普通莫队', note: '比 max 简单' },
     { key: 'b1.seg', struct: 'tree', name: '线段树', note: '和 A1 同一份代码' },
     { key: 'b1.st', struct: 'st', name: 'ST 表为什么失效', note: '只能切成不重叠的段' }
   ],
@@ -257,7 +257,7 @@
       preset: [{ kind: 'point', l: 4, x: 8 }, { kind: 'query', l: 1, r: 8 }, { kind: 'point', l: 2, x: 0 }, { kind: 'query', l: 2, r: 5 }],
       algos: [
     { key: 'b2.block', struct: 'blocks', name: '分块', note: '对照' },
-    { key: 'b2.mo', struct: 'array', ptr: true, name: '带修莫队', note: '离线处理修改' },
+    { key: 'b2.mo', struct: 'moblk', ptr: true, name: '带修莫队', note: '离线处理修改' },
     { key: 'b2.seg', struct: 'tree', name: '线段树', note: '对照' },
     { key: 'b2.bit', struct: 'bit', name: '树状数组', note: 'lowbit 跳跳跳' }
   ],
@@ -305,7 +305,7 @@
       preset: [{ kind: 'add', l: 2, r: 5, x: 3 }, { kind: 'query', l: 1, r: 8 }, { kind: 'add', l: 1, r: 3, x: -2 }, { kind: 'query', l: 2, r: 6 }],
       algos: [
     { key: 'b3.block', struct: 'blocks', name: '分块 + 块标记', note: '同 A3' },
-    { key: 'b3.mo', struct: 'array', ptr: true, name: '普通莫队', note: '假设数组不动，区间加一来就崩' },
+    { key: 'b3.mo', struct: 'moblk', ptr: true, name: '普通莫队', note: '假设数组不动，区间加一来就崩' },
     { key: 'b3.dbit', struct: 'rows', name: '差分 + 双 BIT', note: '两个树状数组' },
     { key: 'b3.lazy', struct: 'tree', name: '懒标记线段树', note: '同 A3' }
   ],
@@ -398,9 +398,9 @@
       cx: ['O(n)', 'O(√n)']
     },
     'a1.mo': {
-      demo: {"d":[4,9,2,7,5,1],"ops":["q 2,5","q 1,6"],"s":[["query","询问先离线存起来，按左端点所在块排序，让指针少走。"],["end","L、R 一路滑动，滑进谁就把谁纳入答案。"]]},
-      code: ['把询问按 (l/√n, r) 排序，离线回答', 'while 当前区间 ≠ 目标区间: 移动端点，加入/删除元素', 'answer[q] = 当前区间最值'],
-      cx: ['O(q log q)', 'O(1) 均摊']
+      demo: {"d":[4,9,2,7,5,1],"ops":["q 2,5","q 1,6"],"s":[["build","离线：先把这些询问按 (⌊l/√n⌋, r) 排好序，再让 L / R 一路滑过去。"],["query","窗口每进一个数，对应数字的节点就 +1；出一个就 −1，减到 0 节点消失，0→1 时冒出新节点。"],["end","删掉的正好是最大值时，从最高非空值域块往下找，O(√V) 找回次大值。"]]},
+      code: ['把询问按 (l/√n, r) 排序，离线回答', 'add(i): cnt[a[i]]++；0→1 时新建一个值节点', 'del(i): cnt[a[i]]--；减到 0 时删掉这个值节点', 'answer[q] = 最高的非空值节点；删的是它就从高往低找下一个'],
+      cx: ['O(q log q)', 'O(1) 均摊 + O(√V) 取最值']
     },
     'a2.seg': {
       demo: {"d":[4,9,2,7,5,1],"ops":["q 1,6","m 3,9","q 2,4"],"s":[["build","先建树：每个节点是它那一段的最大值。"],["update","单点改只动根到叶子的一条链，沿路重算祖先。"],["query","其他节点一动不动，询问照旧 O(log n)。"]]},

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="a1.html?lab=1&a=4" title="上一页：静态 · 区间最大 · 线段树">← 上一页</a>
+    <a class="primary" href="demo.html?l=a2" title="下一个：单点修改 · 区间最大">下一页 · 单点修改 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">A 树 · 区间最大 · 静态 → 动态</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneDyn">
+    <div class="scene-inner">
+      <div class="kicker">第 1 关 → 第 2 关</div>
+      <h1>分数会变，<br>问题就跟着变了</h1>
+      <p class="lead">还是那 8 个班，还是问「第 2 班到第 5 班谁最高」。<br>只是这一次，<b>加分政策下来了</b>：第 3 班的平均分从 91 变成了 97。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell hot"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell up"><span class="stag">改了</span><span class="sv">97</span><span class="si">3</span></div>
+          <div class="scell hot"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell hot"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>查询第 2–5 班</span></div>
+        </div>
+        <div class="cap">同一个询问，答案从 91 变成 97 —— 改一个数，一堆事先算好的值就作废了</div>
+      </div>
+
+      <p class="lead small">上一关的数组<b>不动</b>，预处理一次就能一直问；现在数据自己会变，问题变成：改一次，要重算多少？</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>做法</th><th>一次询问</th><th>改一个数</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>挨个扫一遍</td><td>O(n)</td><td>O(1)</td></tr>
+          <tr><td>ST 表</td><td>O(1)</td><td>O(n log n)，整张表重建</td></tr>
+          <tr><td class="hl">线段树</td><td class="hl">O(log n)</td><td class="hl">O(log n)，只改一条链</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="demo.html?l=a2">那就让它跟着改<span class="arw">→</span></a>
+        <a class="linkbtn" href="a1.html?lab=1&a=4">← 回到上一页：线段树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

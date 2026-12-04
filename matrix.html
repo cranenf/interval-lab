@@ -29,11 +29,11 @@
       <tr><td>分块</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="块级共享粒度太粗，版本数一多就爆">✗</td><td class="n" title="同上">✗</td></tr>
       <tr><td>树状数组</td><td class="n" title="最大值不可减，prefix(r) 与 prefix(l-1) 减不出 max">✗</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="差分后仍要两个 BIT 才能求和">✗</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
       <tr><td>差分 + 双 BIT</td><td class="n" title="最大值做不了差分">✗</td><td class="p" title="只支持区间加 + 单点查">△</td><td class="p" title="单点改要改一个区间">△</td><td class="y" title="直接支持">✓</td><td class="n" title="无版本概念">✗</td><td class="n" title="无版本概念">✗</td></tr>
-      <tr><td>普通莫队</td><td class="y" title="直接支持">✓</td><td class="p" title="需要能删除元素，得配值域分块">△</td><td class="n" title="离线结构不支持修改">✗</td><td class="n" title="不支持修改">✗</td><td class="n" title="离线，没有版本概念">✗</td><td class="n" title="同上">✗</td></tr>
-      <tr><td>带修莫队</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="时间维只能往前走，做不出任意版本">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>莫队 + 值域分块</td><td class="p" title="max 不能直接删；要再配一张值域计数表（否则只能回滚莫队）">△</td><td class="y" title="加减都 O(1)，直接支持">✓</td><td class="n" title="离线结构不支持修改">✗</td><td class="n" title="不支持修改">✗</td><td class="n" title="离线，没有版本概念">✗</td><td class="n" title="同上">✗</td></tr>
+      <tr><td>带修莫队</td><td class="p" title="max 同样要靠值域计数才能删">△</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="n" title="时间维只能回放单点修改，区间加要拆成 n 次">✗</td><td class="n" title="时间维只能往前走，做不出任意版本">✗</td><td class="n" title="同上">✗</td></tr>
       <tr><td>值域分块</td><td class="p" title="作为莫队的辅助结构">△</td><td class="p" title="只能配合其他结构使用">△</td><td class="n" title="不维护区间信息">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td></tr>
       <tr><td>可持久化线段树</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td><td class="p" title="合并换成 + 即可">△</td><td class="y" title="直接支持">✓</td><td class="n" title="值域对了，但建树方式不同">✗</td></tr>
-      <tr><td>主席树</td><td class="n" title="下标域版本树只用于区间操作">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td></tr>
+      <tr><td>主席树</td><td class="n" title="它建在值域上，不维护区间最值">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="n" title="同上">✗</td><td class="y" title="直接支持">✓</td><td class="y" title="直接支持">✓</td></tr>
     </tbody>
   </table>
 
@@ -62,7 +62,7 @@
       <h4>为什么不需要回滚莫队</h4>
       <div class="ln0">值域分块</div>
       <dl><dt>机制</dt><dd>回滚莫队是为了绕开「不能删除」；值域分块让删除代价变成 O(√V)。</dd>
-      <dt>结论</dt><dd>既然能删，回滚就没有存在理由。这一条在 A2 的普通莫队里能直接看到。</dd></dl>
+      <dt>结论</dt><dd>既然能删，回滚就没有存在理由。这一条在 A1 的「莫队 + 值域分块」里能直接看到：那张值域计数表就画在数组上方。</dd></dl>
     </div>
     <div class="acard">
       <h4>主席树为什么能求第 k 小</h4>

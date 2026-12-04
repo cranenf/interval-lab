@@ -9,13 +9,16 @@
   };
   window.OPS = OPS;
 
-  function Emit() { this.frames = []; this.line = 0; this.m = null; this.cur = null; }
+  function Emit() { this.frames = []; this.line = 0; this.m = null; this.cur = null; this.dom_ = null; }
+  /* 整棵树的区间范围：建树时根节点要到最后才出生，画布靠它给每个先出世的节点算层号 */
+  Emit.prototype.dom = function (l, r) { this.dom_ = [l, r]; };
   Emit.prototype.e = function (k, o) {
     o = o || {}; o.k = k;
     if (o.line == null) o.line = this.line;
     if (o.note == null) o.note = '';
     if (o.m == null && this.m) o.m = this.m;
     if (this.cur != null && o.oi == null) o.oi = this.cur;
+    if (o.dom == null && this.dom_) o.dom = this.dom_;
     this.frames.push(o); return o;
   };
   Emit.prototype.mark = function (m) { this.m = m; };
@@ -40,6 +43,7 @@
     var op = OPS[lv.opKey];
     var E = new Emit();
     var n = data.length;
+    E.dom(0, n - 1);
     var lc = [], rc = [], val = [], cnt = 0;
     function build(l, r, p) {
       var u = cnt++;
@@ -115,6 +119,7 @@
     var op = OPS[lv.opKey];
     var E = new Emit();
     var n = data.length;
+    E.dom(0, n - 1);
     var lc = [], rc = [], val = [], tag = [], cnt = 0;
 
     function build(l, r, p) {
@@ -308,9 +313,11 @@
     var op = OPS[lv.opKey];
     var E = new Emit();
     var n = data.length;
+    E.dom(0, n - 1);
     var lc = [], rc = [], val = [], born = [], cnt = 0, ver = 0, roots = [];
-    function mk(l, r, v, p, L, R, b) {
-      var u = cnt++;
+    /* id 必须在外层先分配：节点是后序出生的，父节点当时还不存在，
+       以前一律传 p:null，于是每建一个节点就被当成新根，整棵树来回重挂 */
+    function mkNode(u, l, r, v, p, L, R, b) {
       lc[u] = L; rc[u] = R; val[u] = v; born[u] = b;
       E.line = 1;
       E.e('create', { t: ref('tree', u), l: l, r: r, v: v, p: p, lc: L, rc: R, ver: b, note: b === 0 ? '建 v0 的节点 ' + rng(l, r) : '复制并改写节点 ' + rng(l, r) });
@@ -318,10 +325,11 @@
     }
     E.mark('build');
     function build(l, r, p) {
-      if (l === r) return mk(l, r, data[l], p, -1, -1, 0);
+      var u = cnt++;
+      if (l === r) return mkNode(u, l, r, data[l], p, -1, -1, 0);
       var m = (l + r) >> 1;
-      var L = build(l, m, null), R = build(m + 1, r, null);
-      return mk(l, r, op.comb(val[L], val[R]), p, L, R, 0);
+      var L = build(l, m, u), R = build(m + 1, r, u);
+      return mkNode(u, l, r, op.comb(val[L], val[R]), p, L, R, 0);
     }
     roots[0] = build(0, n - 1, null);
     /* 修父指针：create 时 p 未知，重建一遍 */
@@ -330,19 +338,24 @@
 
     E.mark('update');
     function update(prevRoot, i, nv, verId) {
-      function go(u, nl, nr, p) {
-        if (nl === nr) return mk(nl, nr, nv, p, -1, -1, verId);
+      function go(u0, nl, nr, p) {
+        var u = cnt++;
+        if (nl === nr) {
+          E.e('write', { t: ref('array', nl), from: data[nl], to: nv, note: 'a[' + (nl + 1) + '] 改成 ' + nv + '，历史版本里的旧值不受影响' });
+          data[nl] = nv;
+          return mkNode(u, nl, nr, nv, p, -1, -1, verId);
+        }
         var m = (nl + nr) >> 1;
         if (i <= m) {
-          var nl2 = go(lc[u], nl, m, null);
+          var l2 = go(lc[u0], nl, m, u);
           E.line = 3;
-          E.e('read', { t: ref('tree', lc[u]), note: '左边变了，右边的节点原样共享（虚线）' });
-          return mk(nl, nr, op.comb(val[nl2], val[rc[u]]), p, nl2, rc[u], verId);
+          E.e('read', { t: ref('tree', lc[u0]), note: '左边变了，右边的节点原样共享（虚线）' });
+          return mkNode(u, nl, nr, op.comb(val[l2], val[rc[u0]]), p, l2, rc[u0], verId);
         } else {
-          var nr2 = go(rc[u], m + 1, nr, null);
+          var r2 = go(rc[u0], m + 1, nr, u);
           E.line = 4;
-          E.e('read', { t: ref('tree', lc[u]), note: '左边没动，直接指向旧版本的节点' });
-          return mk(nl, nr, op.comb(val[lc[u]], val[nr2]), p, lc[u], nr2, verId);
+          E.e('read', { t: ref('tree', lc[u0]), note: '左边没动，直接指向旧版本的节点' });
+          return mkNode(u, nl, nr, op.comb(val[lc[u0]], val[r2]), p, lc[u0], r2, verId);
         }
       }
       return go(prevRoot, 0, n - 1, null);
@@ -386,33 +399,36 @@
     var uniq = [];
     vals.forEach(function (v) { if (!uniq.length || uniq[uniq.length - 1] !== v) uniq.push(v); });
     var m = uniq.length;
+    E.dom(0, m - 1);
     function rank(x) { var lo = 0, hi = m - 1; while (lo < hi) { var mid = (lo + hi) >> 1; if (uniq[mid] < x) lo = mid + 1; else hi = mid; } return lo; }
     var lc = [], rc = [], cntArr = [], cnt = 0, roots = [];
 
     E.mark('build');
-    function mk(l, r, c, L, R, b) {
-      var u = cnt++; lc[u] = L; rc[u] = R; cntArr[u] = c; E.line = 1;
-      E.e('create', { t: ref('tree', u), l: l, r: r, v: c, p: null, lc: L, rc: R, ver: b, note: '值域节点 ' + rng(l, r) + '，计数 ' + c });
+    function mkNode(u, l, r, c, p, L, R, b) {
+      lc[u] = L; rc[u] = R; cntArr[u] = c; E.line = 1;
+      E.e('create', { t: ref('tree', u), l: l, r: r, v: c, p: p, lc: L, rc: R, ver: b, note: '值域节点 ' + rng(l, r) + '，计数 ' + c });
       return u;
     }
-    function build0(l, r) {
-      if (l === r) return mk(l, r, 0, -1, -1, 0);
+    function build0(l, r, p) {
+      var u = cnt++;
+      if (l === r) return mkNode(u, l, r, 0, p, -1, -1, 0);
       var mid2 = (l + r) >> 1;
-      var L0 = build0(l, mid2), R0 = build0(mid2 + 1, r);
-      return mk(l, r, 0, L0, R0, 0);
+      var L0 = build0(l, mid2, u), R0 = build0(mid2 + 1, r, u);
+      return mkNode(u, l, r, 0, p, L0, R0, 0);
     }
-    roots[0] = build0(0, m - 1);
+    roots[0] = build0(0, m - 1, null);
     /* 逐个插入，每个数生成一个新版本 */
     /* 简化：用递归版重新实现插入，保证父节点正确 */
     function ins(prev, pos, ver) {
       E.line = 3;
-      function go(u, nl, nr) {
-        if (nl === nr) return mk(nl, nr, cntArr[u] + 1, -1, -1, ver);
+      function go(u0, nl, nr, p) {
+        var u = cnt++;
+        if (nl === nr) return mkNode(u, nl, nr, cntArr[u0] + 1, p, -1, -1, ver);
         var mid = (nl + nr) >> 1;
-        if (pos <= mid) { var l2 = go(lc[u], nl, mid); return mk(nl, nr, cntArr[u] + 1, l2, rc[u], ver); }
-        var r2 = go(rc[u], mid + 1, nr); return mk(nl, nr, cntArr[u] + 1, lc[u], r2, ver);
+        if (pos <= mid) { var l2 = go(lc[u0], nl, mid, u); return mkNode(u, nl, nr, cntArr[u0] + 1, p, l2, rc[u0], ver); }
+        var r2 = go(rc[u0], mid + 1, nr, u); return mkNode(u, nl, nr, cntArr[u0] + 1, p, lc[u0], r2, ver);
       }
-      return go(prev, 0, m - 1);
+      return go(prev, 0, m - 1, null);
     }
     for (var i = 1; i <= data.length; i++) {
       roots[i] = ins(roots[i - 1], rank(data[i - 1]), i);
@@ -421,7 +437,7 @@
     var base = emptyModel(uniq);
     base.tree.roots[0] = roots[0];
     base.axis = 'value';
-    base.tree.active = data.length;
+    base.tree.active = 0;   /* 预处理阶段以 v0 为当前版本：节点一个个出生都能看见 */
 
     E.mark('query');
     function kth(l, r, k) {
@@ -439,6 +455,7 @@
       return uniq[nl];
     }
     ops.forEach(function (o, oi) {
+      E.cur = oi;
       if (o.kind !== 'query') { E.e('note', { note: '主席树这一版是静态前缀版本链，单点修改请切到「可持久化线段树」' }); return; }
       if (o.kind === 'query') {
         if (o.k == null) { E.e('note', { note: '区间最大值不是主席树的事——它按值域建树，只回答「第 k 小」' }); return; }
@@ -482,15 +499,22 @@
       for (var i = 0; i + (1 << k) - 1 < n; i++) tab[k][i] = k === 0 ? data[i] : (lv.opKey === 'max' ? Math.max(tab[k - 1][i], tab[k - 1][i + (1 << (k - 1))]) : tab[k - 1][i] + tab[k - 1][i + (1 << (k - 1))]);
     }
     var base = emptyModel(data);
-    base.st = { tab: tab, K: K };
+    /* 建表前表里是空的：格子显示「—」，靠建表帧一格一格填进去 */
+    var blank = [];
+    for (var b0 = 0; b0 < K; b0++) { var row0 = []; for (var w0 = 0; w0 + (1 << b0) - 1 < n; w0++) row0.push(null); blank.push(row0); }
+    base.st = { tab: blank, K: K };
     base.rows.items = [];
-    for (var q = 0; q < K; q++) { var cells = []; for (var z = 0; z < n; z++) cells.push(tab[q][z] == null ? null : tab[q][z]); base.rows.items.push({ label: 'len=' + (1 << q), cells: cells }); }
+    for (var q = 0; q < K; q++) { var cells = []; for (var z = 0; z < n; z++) cells.push(null); base.rows.items.push({ label: 'len=' + (1 << q), cells: cells }); }
 
     E.mark('build');
     for (var bk = 0; bk < K; bk++) {
       E.e('note', { note: '第 ' + bk + ' 行：每个位置起、长 ' + (1 << bk) + ' 的段的' + (lv.opKey === 'max' ? '最大值' : '和') + '，格子宽度就是它管的范围' });
       for (var bz = 0; bz + (1 << bk) - 1 < n; bz++) {
-        E.e('write', { t: ref('st', bk, bz), from: null, to: tab[bk][bz], note: 'st[' + bk + '][' + (bz + 1) + '] = ' + tab[bk][bz] });
+        var fcz = { l: bz + 1, r: bz + (1 << bk) };
+        E.e('write', {
+          t: ref('st', bk, bz), from: null, to: tab[bk][bz], focus: fcz,
+          note: '高亮原数组 [' + fcz.l + ',' + fcz.r + ']：这一段的' + (lv.opKey === 'max' ? '最大值' : '和') + ' = ' + tab[bk][bz] + '，填进 st[' + bk + '][' + (bz + 1) + ']'
+        });
       }
     }
 
@@ -529,17 +553,28 @@
     ops.forEach(function (o, oi) { if (o.kind === 'query') qs.push({ l: o.l, r: o.r, oi: oi }); });
     var skipped = ops.filter(function (o) { return o.kind === 'point' || o.kind === 'add'; }).length;
     if (!qs.length) { var base0 = emptyModel(data); E.mark('build'); E.e('note', { note: '这一关还没有任何询问，莫队无事可做——先加一条「查询区间」' }); return { base: base0, frames: E.frames }; }
+    E.e('note', { note: '离线：先把 ' + qs.length + ' 条询问按 (⌊l/√n⌋, r) 排好序，再按这个顺序滑动窗口回答问题——这一步只是重排队列，不碰数组' });
     var B = Math.max(1, Math.round(Math.sqrt(n)));
     qs = qs.map(function (q) { return { l: q.l - 1, r: q.r - 1, oi: q.oi }; }).sort(function (a, b) {
       var ba = Math.floor(a.l / B), bb = Math.floor(b.l / B);
       return ba !== bb ? ba - bb : (ba % 2 ? b.r - a.r : a.r - b.r);
     });
-    var V = 101, VB = Math.ceil(Math.sqrt(V)), NB = Math.ceil(V / VB);
+    /* 最大值不像 sum 那样能直接减：删掉的正好是当前最大值时，得靠一张值域计数表找回次大值。
+       cnt[v] 记每个值出现几次，blkCnt[b] 记每个值域块里有多少个数；取最大值从最高非空块往下扫，O(√V)。 */
+    var vmin = Infinity, vmax = -Infinity;
+    data.forEach(function (x) { if (x < vmin) vmin = x; if (x > vmax) vmax = x; });
+    var V = Math.max(1, vmax - vmin + 1), VB = Math.max(1, Math.ceil(Math.sqrt(V))), NB = Math.ceil(V / VB);
+    function vi(x) { return x - vmin; }
     var cntv = new Array(V).fill(0), blkCnt = new Array(NB).fill(0);
     var base = emptyModel(data);
-    if (lv.opKey === 'max') base.rows.items = [{ label: '值域块', cells: blkCnt.slice() }];
+    base.mob = { B: B, vmin: vmin, V: V, VB: VB, NB: NB };
+    /* 值域计数按「值」存：cells 以 (v - vmin) 为键，值是窗口里这个数出现了几次 */
+    if (lv.opKey === 'max') base.rows.items = [{ label: '值域计数', cells: {} }];
     var L = 0, R = -1, best = -Infinity, sum = 0;
-    if (skipped) { E.mark('build'); E.e('note', { note: '普通莫队只搬动窗口、不支持修改，' + skipped + ' 条修改被跳过；要看修改请切到「带修莫队」' }); }
+    var vn = lv.opKey === 'max' ? 'max' : 'sum';
+    /* 每动一个数就把「当前维护的最值」发出去，数组上方的芯片始终是活的 */
+    function pv(note) { E.e('var', { name: vn, v: vn === 'max' ? (best === -Infinity ? '−∞' : best) : sum, note: note || '' }); }
+    if (skipped) { E.mark('build'); E.e('note', { note: '莫队只搬动窗口、不支持修改，' + skipped + ' 条修改被跳过；要看修改请切到「带修莫队」' }); }
 
     var work = 0;
     function add(i) {
@@ -547,31 +582,39 @@
       work++;
       E.e('read', { t: ref('array', i), note: '窗口扩张，加入 a[' + (i + 1) + '] = ' + v });
       if (lv.opKey === 'max') {
-        var b = Math.floor(v / VB);
-        cntv[v]++; blkCnt[b]++;
-        E.e('write', { t: ref('rows', 0, b), from: blkCnt[b] - 1, to: blkCnt[b], note: '值域块 ' + b + ' 计数 +1' });
+        var b = Math.floor(vi(v) / VB);
+        cntv[vi(v)]++; blkCnt[b]++;
+        E.e('write', { t: ref('rows', 0, vi(v)), from: cntv[vi(v)] - 1, to: cntv[vi(v)], note: '值 ' + v + ' 现在有 ' + cntv[vi(v)] + ' 个' + (cntv[vi(v)] === 1 ? '（新加一个节点）' : '') });
         if (v > best) best = v;
       } else { sum += v; }
+      pv('加入 a[' + (i + 1) + ']，当前最值 = ' + (vn === 'max' ? best : sum));
     }
     function del(i) {
       var v = data[i];
       work++;
       E.e('read', { t: ref('array', i), note: '窗口收缩，移除 a[' + (i + 1) + '] = ' + v });
       if (lv.opKey === 'max') {
-        var b = Math.floor(v / VB);
-        cntv[v]--; blkCnt[b]--;
-        E.e('write', { t: ref('rows', 0, b), from: blkCnt[b] + 1, to: blkCnt[b], note: '值域块 ' + b + ' 计数 -1' });
+        var b = Math.floor(vi(v) / VB);
+        cntv[vi(v)]--; blkCnt[b]--;
+        E.e('write', { t: ref('rows', 0, vi(v)), from: cntv[vi(v)] + 1, to: cntv[vi(v)], note: cntv[vi(v)] ? '值 ' + v + ' 还剩 ' + cntv[vi(v)] + ' 个' : '值 ' + v + ' 计数归零，这个节点移除' });
         if (v === best) {
           best = -Infinity;
-          for (var bb = NB - 1; bb >= 0; bb--) { if (blkCnt[bb]) { for (var t = Math.min(V - 1, bb * VB + VB - 1); t >= 0; t--) { if (cntv[t]) { best = t; break; } } break; } }
-          E.e('note', { note: '删掉的正是当前最大值，回退到上一个非空值域块，新的 max = ' + best + '（回滚莫队要解决的正是这件事）' });
+          for (var bb = NB - 1; bb >= 0; bb--) {
+            if (!blkCnt[bb]) continue;
+            for (var t2 = Math.min(V - 1, bb * VB + VB - 1); t2 >= bb * VB; t2--) { if (cntv[t2]) { best = vmin + t2; break; } }
+            break;
+          }
+          if (best === -Infinity) E.e('note', { note: '删掉的正好是当前最大值，窗口里已经没有数了' });
+          else E.e('read', { t: ref('rows', 0, vi(best)), note: '删掉的正好是当前最大值：从高往低找第一个还有数的值，O(√V) 得到新的 max = ' + best + '（普通莫队只维护一个变量就卡在这）' });
         }
       } else { sum -= v; }
+      pv('移除 a[' + (i + 1) + ']，当前最值 = ' + (vn === 'max' ? (best === -Infinity ? '−∞' : best) : sum));
     }
 
     E.mark('build');
     E.e('note', { note: '离线：先按 √n 分块排序询问，再让 L / R 只朝一个方向走' });
     E.e('ptr', { ptr: 'LR', L: 0, R: 0 });
+    pv('窗口还是空的，先看初始值');
 
     var ansBy = {};
     qs.forEach(function (q, qi) {
@@ -587,15 +630,8 @@
       ansBy[q.oi] = a;
       E.e('answer', { v: a, note: '第 ' + (q.oi + 1) + ' 条询问的答案 = ' + a + '（按排序顺序回答）' });
       if (!work) E.e('note', { note: '窗口没动——这条询问正好落在当前窗口上，莫队的代价是摊还的' });
+      pv('第 ' + (q.oi + 1) + ' 条询问的答案就是当前维护的最值');
     });
-    var lastQ = -1;
-    qs.forEach(function (q) { if (q.oi > lastQ) lastQ = q.oi; });
-    E.cur = null;
-    if (qs.length > 1 && ansBy[lastQ] != null) {
-      E.cur = lastQ;
-      E.e('answer', { v: ansBy[lastQ], note: '收尾：把答案归位到最后一条询问（第 ' + (lastQ + 1) + ' 条）= ' + ansBy[lastQ] });
-      E.cur = null;
-    }
     return { base: base, frames: E.frames };
   }
 
@@ -630,6 +666,7 @@
       }
     });
     if (!qs.length) { var base1 = emptyModel(data); E.mark('build'); E.e('note', { note: '这一关只给了修改、没有询问，带修莫队无事可做' }); return { base: base1, frames: E.frames }; }
+    E.e('note', { note: '离线：先把 ' + qs.length + ' 条询问按三指针 (⌊l/√n⌋, ⌊r/√n⌋, 时间) 排好序，再按这个顺序回答——这一步只是重排队列' });
     var V = 0, vmin = Infinity, vmax = -Infinity;
     data.forEach(function (v) { vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); });
     mods.forEach(function (m) { vmin = Math.min(vmin, m.from, m.to); vmax = Math.max(vmax, m.from, m.to); });
@@ -645,7 +682,11 @@
       return ba % 2 ? b.t - a.t : a.t - b.t;
     });
     var base = emptyModel(data);
+    base.mob = { B: B, vmin: vmin, V: V, VB: VB, NB: NB };
+    if (isMax) base.rows.items = [{ label: '值域计数', cells: {} }];
     var L = 0, R = -1, T = 0, best = -Infinity, sum = 0;
+    var vn = isMax ? 'max' : 'sum';
+    function pv(note) { E.e('var', { name: vn, v: vn === 'max' ? (best === -Infinity ? '−∞' : best) : sum, note: note || '' }); }
 
     function add(i) {
       var v = cur[i];
@@ -655,8 +696,10 @@
       if (isMax) {
         var b = Math.floor((v - vmin) / VB);
         cntv[v - vmin]++; blkCnt[b]++;
+        E.e('write', { t: ref('rows', 0, v - vmin), from: cntv[v - vmin] - 1, to: cntv[v - vmin], note: '值 ' + v + ' 现在有 ' + cntv[v - vmin] + ' 个' + (cntv[v - vmin] === 1 ? '（新加一个节点）' : '') });
         if (v > best) best = v;
       } else sum += v;
+      pv('加入 a[' + (i + 1) + ']，当前最值 = ' + (vn === 'max' ? best : sum));
     }
     function del(i) {
       var v = cur[i];
@@ -666,6 +709,7 @@
       if (isMax) {
         var b = Math.floor((v - vmin) / VB);
         cntv[v - vmin]--; blkCnt[b]--;
+        E.e('write', { t: ref('rows', 0, v - vmin), from: cntv[v - vmin] + 1, to: cntv[v - vmin], note: cntv[v - vmin] ? '值 ' + v + ' 还剩 ' + cntv[v - vmin] + ' 个' : '值 ' + v + ' 计数归零，这个节点移除' });
         if (v === best) {
           best = -Infinity;
           for (var bb = NB - 1; bb >= 0; bb--) {
@@ -673,9 +717,11 @@
             for (var t = Math.min(V - 1, bb * VB + VB - 1); t >= bb * VB; t--) { if (cntv[t]) { best = t + vmin; break; } }
             if (best !== -Infinity) break;
           }
-          E.e('note', { note: '删掉的正是当前最大值：靠值域分块往回找，新的 max = ' + best + '（代价 O(√V)，所以不需要回滚莫队）' });
+          if (best === -Infinity) E.e('note', { note: '删掉的正是当前最大值，窗口已经空了' });
+          else E.e('read', { t: ref('rows', 0, best - vmin), note: '删掉的正是当前最大值：从高往低找第一个还有数的值，O(√V) 得到新的 max = ' + best });
         }
       } else sum -= v;
+      pv('移除 a[' + (i + 1) + ']，当前最值 = ' + (vn === 'max' ? (best === -Infinity ? '−∞' : best) : sum));
     }
     function moveTo(nt) {
       while (T < nt) {
@@ -702,6 +748,7 @@
     E.e('note', { note: '离线：询问按 (l/⌘, r/⌘, 修改次数) 三维排序，三个指针一起走' });
     E.e('ptr', { ptr: 'T', to: 0 });
     E.e('ptr', { ptr: 'LR', L: 0, R: 0 });
+    pv('窗口还是空的，先看初始值');
     var ansBy = {}, work = 0;
     qs.forEach(function (q, qi) {
       work = 0;
@@ -716,6 +763,7 @@
       ansBy[q.oi] = a;
       E.e('answer', { v: a, note: '第 ' + (qi + 1) + ' 个询问的答案 = ' + a + '（按排序顺序回答）' });
       if (!work) E.e('note', { note: '三指针都没动——这条询问直接命中当前窗口，莫队的代价是摊还的' });
+      pv('第 ' + (qi + 1) + ' 个询问的答案就是当前维护的最值');
     });
     var lastO = -1;
     qs.forEach(function (q) { if (q.oi > lastO) lastO = q.oi; });
