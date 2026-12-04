@@ -6,7 +6,7 @@
 
 把「区间操作」讲清楚的**可视化教学站**：同一道题面下，用同一套帧回放引擎，把暴力 / 分块 / ST 表 / 线段树 / 树状数组 / 莫队 / 可持久化线段树等结构的执行过程逐步画出来，用「访问节点的次数」做统一口径比较代价。
 
-内容主线是两棵对称的树（A 树区间最大、B 树区间和），每棵树四层：静态 → 单点改 → 区间加 → 版本维。页面按「问题树」由浅入深推进，全站只有一条 **26 站**的算法链，上一页 / 下一页就是沿这条链走。
+内容主线是两棵对称的树（A 树区间最大、B 树区间和），每棵树四层：静态 → 单点改 → 区间加 → 版本维。页面按「问题树」由浅入深推进，全站只有一条 **25 站**的算法链，上一页 / 下一页就是沿这条链走。
 
 ## 2. 目录与文件（当前实际体量）
 
@@ -23,10 +23,10 @@ C:\Users\20401\Documents\deepseek-harness\default-workspace\interval-lab\
   assets/
     levels.js       35.9K  530 行  八关全部文案、伪代码、复杂度、指令集、预设操作、算法清单 + META 表
     algs-a.js       37.6K  789 行  A 树算法（含莫队 + 值域分块、带修莫队、主席树）
-    algs-b.js        6.7K  169 行  B 树算法（前缀和、树状数组、双 BIT、b3 莫队反例）
+    algs-b.js        6.4K  166 行  B 树算法（前缀和、树状数组、双 BIT）
     core.js         88.1K 2132 行  引擎：帧回放、渲染、操作队列、时间轴、缩放、演示页
     style.css       52.9K  748 行  设计系统、三栏布局、各视图、缩放与队列方框、全局进度条
-    progress.js      4.4K  110 行  顶栏下方的两行进度条：上面 26 个算法排成一条，下面 8 关的「问题」；点一段跳到那一站的演示页
+    progress.js      4.4K  110 行  顶栏下方的两行进度条：上面 25 个算法排成一条，下面 8 关的「问题」；点一段跳到那一站的演示页
   README.md         10.6K   74 行  面向使用者的说明（不是开发文档，改动后请同步）
   HANDOFF.md              本文件
 ```
@@ -87,7 +87,7 @@ type Frame = {
 - `buildBounds(frames)` 给出 `[0, opBounds[0].start-1]` —— 预处理段；
 - `opBounds(frames)` 优先按帧上的 `oi` 分组；没有 `oi` 时按 `opd` 标记回退分组（**这条回退路径会按顺序编号，跳过型算法会错位**，见第 7 节）。
 
-预处理段要不要显示：`countVisits > 0`（真的建了东西）或算法在 `OFFLINE` 名单里（`{'a1.mo','a2.mo','b1.mo','b2.mo','b3.mo'}`，莫队的预处理不碰数组、只重排队列）。
+预处理段要不要显示：`countVisits > 0`（真的建了东西）或算法在 `OFFLINE` 名单里（`{'a1.mo','a2.mo','b1.mo','b2.mo'}`，莫队的预处理不碰数组、只重排队列）。
 
 离线算法的队列顺序：预处理前按 `oi`（用户输入顺序）摆方框，预处理执行完 `S.moReordered = true`，改按帧里的真实执行顺序（莫队排序后的顺序）摆。
 
@@ -121,16 +121,18 @@ S.onUntil  // 播放到段尾的回调
 
 - 三栏：`grid-template-columns: clamp(340px,27vw,432px) minmax(0,1fr) clamp(322px,24vw,392px)`。
 - 画布视图按 `view` 分派：`renderArray / renderTree（zkw 堆式，节点水平居中于覆盖区间）/ renderBlocks / renderBit / renderRows / renderSt`，另加 `renderVars`（数组正上方的变量节点）与 `renderPtrs`（L/R/T 指针）。
-- **树状数组是分层的方块树**：`renderBit` 不用一行格子，而是每个 `b[i]` 画成一个 `width = lowbit(i) * L.cw - 4` 的方块，`left = x0 + (i + 1 - lowbit) * L.cw + 2`（左端对齐它管的第一个元素），`top = bitRow(level)`；`level = log2(lowbit(i+1))`，`bitRow(k) = L.arrY - BIT_BOT - k * BIT_PITCH`（`BIT_PITCH = 34`、`BIT_BOT = 62`，定义在 `PREF_*` 常量旁边），所以 lowbit = 1 的一层贴着数组、往上依次 2 / 4 / 8。父节点下标 `j = i + bitLow(i + 1)`（0 基），连线从子方块顶边中点到父方块底边中点。`structBox` 的 bit 分支高度必须是 `62 + (bitLevels(n) - 1) * BIT_PITCH`（`bitLevels(n) = floor(log2 n) + 1`），写死 62 会把上面几层顶到画布外。方块太窄（<40px）时隐藏 `b` 编号，只留数值，`title` 里写着它管哪一段。
+- **树状数组是分层的方块树**：`renderBit` 不用一行格子，而是每个 `b[i]` 画成一个 `width = lowbit(i) * L.cw - 4` 的方块，`left = x0 + (i + 1 - lowbit) * L.cw + 2`（左端对齐它管的第一个元素），`top = bitRow(level)`；`level = log2(lowbit(i+1))`，`bitRow(k) = L.arrY - BIT_BOT - k * BIT_PITCH`（`BIT_PITCH = 34`、`BIT_BOT = 62`，定义在 `PREF_*` 常量旁边），所以 lowbit = 1 的一层贴着数组、往上依次 2 / 4 / 8。父节点下标 `j = i + bitLow(i + 1)`（0 基），连线从子方块顶边中点到父方块底边中点。**父节点不一定在上一层**：`b3 → b4` 跳两层、`b6 → b8` 也跳两层，所以终点层数必须算 `var kp = Math.floor(Math.log(bitLow(j + 1)) / Math.LN2);`，写成 `kb + 1` 会让线的末端悬在半空。端点 x 取各自方块的横中点（`x1 = L.x0 + (i + 1 - low + low / 2) * L.cw`、`x2 = L.x0 + (j + 1 - bitLow(j + 1) + bitLow(j + 1) / 2) * L.cw`），三次贝塞尔的两个控制点都放在 `my = (y1 + y2) / 2` 上，于是线在两层之间的空隙里横走、两端垂直落在盒边上。`structBox` 的 bit 分支高度必须是 `62 + (bitLevels(n) - 1) * BIT_PITCH`（`bitLevels(n) = floor(log2 n) + 1`），写死 62 会把上面几层顶到画布外。方块太窄（<40px）时隐藏 `b` 编号，只留数值，`title` 里写着它管哪一段。**方块还要连回原数组**：父边之前先给每个 `b[i]` 拉一根竖直虚线 `M bx arrY L bx (bitRow(level)+26)`（`bx = L.x0 + (bi + 0.5) * L.cw`、`class = 'edge bitlink'`，被高亮时加 `live`），因为 `b[i]` 覆盖段的最后一个元素就是 `a[i]`，比它低层的方块都盖不到第 i 格，竖线不会穿过别的方块；只在 `L.arrY - by > 2` 时画。CSS：`.edge.bitlink{stroke:#c6cde2;stroke-width:1.3;stroke-dasharray:3 3}`、`.edge.bitlink.live{stroke:#4f46e5;stroke-width:2;stroke-dasharray:none}`。
 - **分块标记写在数值右侧**：`renderBlocks` 的 `.blocklabel` 现在两行——第一行 `B1 [1,4]`，第二行 `div.bval` 里 `b` 是块值、紧跟 `span.btag` 写 `（+3）`（负数写 `（−2）`，别再拼成 `+-2`）。标签顶部因此从 `arrY - 46` 抬到 `arrY - 58`，两行约 28px，底边落在 `blockbox` 顶边（`arrY - 24`）之上。
+- **差分 + 双 BIT 是 `struct: 'dbit'`**：`renderDbit` 把原数组、差分条、两棵 BIT 竖着叠起来。常量 `var DBIT_DIFF = 36, DBIT_GAP = 34;`（挨着 `BIT_*` 定义）。几何：`row1(k) = L.arrY - BIT_BOT - DBIT_DIFF - k * BIT_PITCH`（BIT1，`k` 从 0 贴底）、`row2(k) = row1(LB) - DBIT_GAP - 26 - k * BIT_PITCH`（BIT2，`LB = bitLevels(n) - 1`）、`diffY = L.arrY - DBIT_DIFF + 8`（差分条高 20，`class 'cell dcell'`）。`structBox` 的 dbit 分支高度 `BIT_BOT + DBIT_DIFF + LB * BIT_PITCH + DBIT_GAP + 26 + LB * BIT_PITCH`。连线三段：数组→差分条、差分条→BIT1 的 `b[i]`（都复用 `.edge.bitlink`）、两棵树各自的父子贝塞尔（内部 `treeEdges(arr,rowFn,view)`）；方块由内部 `squares(arr,rowFn,view,cls,lab)` 画，BIT1 用 `lab = 'b'`、BIT2 用 `lab = 'c'` 并加 class `alt`（淡紫底 `#f6f4ff`）。**`alt` 是三个类的选择器，会把 `.cell.read/.write/.hit/.path` 全盖掉**，所以 `.cell.bitc.alt.read/.write/.hit/.tagged/.path` 必须逐条补写，且 `.path` 要排在读/写之前——当前帧的状态色压过「经过」底色，下一帧自然还原。左上角两个 `.treetag` 写 `BIT1 · Σ d[i]` / `BIT2 · Σ i·d[i]`。`setRef` 新增 `case 'bit2'`（写 `M.bit.arr2`）；`doubleBit` 里 `base.rows.items = [{ label: '差分 d', cells: d.slice(1) }]`、`base.bit.arr = b1.slice(1)`、`base.bit.arr2 = b2.slice(1)`，add/pre 的 ref 用 `ref('bit', i-1)` / `ref('bit2', i-1)`。
 - 颜色语义固定：蓝=读、橙=写、紫=tag、绿=命中、灰=未触及、虚线=共享、淡蓝=「经过」（`pathMap` 累积）。
 - 路径染色 `pathMap(run)`：从当前段起点扫到 `cur`，把 `read/enter/leave/write/tag/share/create` 的 ref 记进 map，切指令时清空。
 - `keyOf(t)` 生成 `'view:id[:c]'`，rows 视图必须带列号，否则高亮永远不匹配（修过一次的坑）。
 
 ## 5. 当前交互约定（别改坏）
 
-1. **顶部上一页 / 下一页**走 26 站算法链（`chainList()`），一律落到对方的演示页；第 26 站之后回首页；顶栏只有这一对翻页按钮。
-2. 进关卡页先落到 `demo.html?l=aX&a=N`：自动演示 + 分段解说 + 操作条 + 缩放条；点「开始操作 →」才进 `aX.html?lab=1&a=N`。
+1. **顶部上一页 / 下一页**走 25 站算法链（`chainList()`），一律落到对方的演示页；第 25 站之后回首页；顶栏只有这一对翻页按钮。
+2. **滚轮缩放**：鼠标在画布上滚动滚轮即缩放（每次 ±10%，50%–200%），以光标下的那一点为锚点 —— 监听挂在 `#canvas.__wheelZoom`（`{ passive: false }` + `preventDefault()`），先把光标位置换算成内容比例 `rx = (scrollLeft + dx) / scrollWidth`，`setZoom(v, anchor)` 在 `render()` + `centerOnArray()` 之后按同一比例回滚，所以放大缩小都是「光标底下不动」。同样处理触控板双指捏合。
+3. 进关卡页先落到 `demo.html?l=aX&a=N`：自动演示 + 分段解说 + 操作条 + 缩放条；点「开始操作 →」才进 `aX.html?lab=1&a=N`。
 3. 操作页右栏三组：**初始数组**（`n=` 输入框 4–64、随机/递增/全同、`应用数组`）、**操作队列**（多行 textarea、格式说明、上一步/执行/下一步、输出框）、**对比**。
 4. 第一次点「执行」= 把多行载入成方框；之后再点 = 跑选中的那一格。执行完自动前进到下一格，但不自动跑。上一步/下一步只换选中。
 5. 有预处理的算法，队列最前面有一格「预处理」；`应用数组` 只改数组、**不会**顺手建表（`S.cur` 停在 -1，画布上是「数组有值、结构空」）。
@@ -168,14 +170,15 @@ S.onUntil  // 播放到段尾的回调
 **当前仍存在的取舍**
 - 带修莫队这类「修改行不产生独立段」的算法，方框只显示会出动画的操作 —— 输入框可能 4 行、方框只有 2 格。要修得给跳过型操作补 `oi` 段。
 - 莫队的「预处理」段只有 note 帧，进度条 0 个刻度点（但执行完仍是 100%）。
-- `.opq` 固定在画布右上角，放大滚动后可能盖住右上角内容（26 页实测无重叠，但 n=32 时要留意）。
+
+- `.opq` 固定在画布右上角，放大滚动后可能盖住右上角内容（25 页实测无重叠，但 n=32 时要留意）。
 - 缩放 < 100% 时是整组（结构 + 数组）居中，不是数组居中 —— 没有溢出，滚不动，属预期。
 - 右栏 `#ops` 在 1440×900 下内容高约 833 / 可视 670，内部滚动。
 - 页面说明弹窗只在操作页弹（`INTRO_KEY = 'interval-lab.intro.v2'`），演示页不弹。
 
 ## 8. 验证记录（本轮）
 
-- 26 个算法页初始化：`方框数 == qlist 长度`、0 JS 异常；`S.cur = -1`（未预处理）。
+- 25 个算法页初始化：`方框数 == qlist 长度`、0 JS 异常；`S.cur = -1`（未预处理）。
 - 执行链抽查：a1 分块查询 9 / 4 步、a1 暴力 9 / 8 步、a2 带修莫队 9 / 9 步、a3 懒线段树「区间加后查询」9 / 1 步、a4 主席树 `q 2 8 3` → 2（并且 `q 1 8` 会提示「这个算法不回答：…只回答第 k 小」）。
 - 莫队重排：a1 的「莫队 + 值域分块」预处理前 `[q1,8, q2,5, q4,7]` → 预处理后 `[q2,5, q1,8, q4,7]`。
 - 演示页 60 / 80 / 100 / 150 / 200% 下 l/r 徽章与格子中心偏差 0。

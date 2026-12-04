@@ -305,8 +305,7 @@
       preset: [{ kind: 'add', l: 2, r: 5, x: 3 }, { kind: 'query', l: 1, r: 8 }, { kind: 'add', l: 1, r: 3, x: -2 }, { kind: 'query', l: 2, r: 6 }],
       algos: [
     { key: 'b3.block', struct: 'blocks', name: '分块 + 块标记', note: '同 A3' },
-    { key: 'b3.mo', struct: 'moblk', ptr: true, name: '普通莫队', note: '假设数组不动，区间加一来就崩' },
-    { key: 'b3.dbit', struct: 'rows', name: '差分 + 双 BIT', note: '两个树状数组' },
+    { key: 'b3.dbit', struct: 'dbit', name: '差分 + 双 BIT', note: '两个树状数组' },
     { key: 'b3.lazy', struct: 'tree', name: '懒标记线段树', note: '同 A3' }
   ],
       question: { op: 'm l r x 区间加法', input: 'a[1..n]，加法与询问交替', output: '每次询问的区间和' },
@@ -499,12 +498,6 @@
       demo: {"d":[5,3,8,2,6,4],"ops":["m 2,5,7","q 1,6"],"s":[["update","整块加只记 tag，散块加到元素上。"],["query","读整块时用块和 + tag×块长。"],["answer","O(√n)。"]]},
       code: ['add(l, r, x):', '  for 整块 b: tag[b] += x（块和 += x·块长）', '  for 散块 i: a[i] += x; 重算 sm[b]', 'query(l, r):', '  ans = 0', '  for 整块 b: ans += sm[b] + tag[b]·len[b]', '  for 散块 i: ans += a[i] + tag[块(i)]', '  return ans', '  （tag 不往下发，问的时候按长度补回来）'],
       cx: ['O(n)', 'O(√n)']
-    },
-    'b3.mo': {
-      demo: {"d":[3,1,4,1,5,9,2,6],"ops":["q 2,5"],"s":[["build","离线把询问排好序，L / R 两个指针只朝一个方向走。"],["query","窗口扩张就 add、收缩就 del，每次只动一个数。"],["answer","一旦有区间加，窗口里的数全变了，这套加减就不作数——所以这一关它只能垫在最后当反例。"]]},
-      code: ['add(i):  sum += a[i]', 'del(i):  sum -= a[i]', 'query(l, r): 把 L / R 挪到 [l, r]，sum 就是答案', '', '——只对「数组不动」成立：', '区间加会让窗口里每个数同时变，add / del 的增量失效'],
-      cx: ['O(n√n) 排序', 'O((n+q)·√n)'],
-      cmds: ['query']
     },
     'b4.persist': {
       demo: {"d":[8,3,6,1,7,2],"ops":["m 3,9","q 1,6"],"s":[["update","可持久化线段树维护和：每次修改复制一条链。"],["query","根数组里放着每个版本的入口，随便回到哪一版。"],["answer","这就是 B 树上的版本维。"]]},

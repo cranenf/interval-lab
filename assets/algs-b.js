@@ -62,7 +62,10 @@
     }
     E.mark('build');
     E.e('note', { note: '建树：每个 a[i] 往上加到它能影响的所有 b 里' });
-    for (var i = 1; i <= n; i++) upd(i, data[i - 1]);
+    for (var i = 1; i <= n; i++) {
+      E.e('read', { t: ref('array', i - 1), note: 'a[' + i + '] = ' + data[i - 1] + '，沿着 i → i + lowbit(i) 加进它管的每个 b 里' });
+      upd(i, data[i - 1]);
+    }
 
     E.mark('query');
     ops.forEach(function (o, oi) {
@@ -94,29 +97,28 @@
     for (var i = 0; i <= n; i++) d.push(0);
     for (var j = 1; j <= n; j++) d[j] = data[j - 1] - (j >= 2 ? data[j - 2] : 0);
     var base = emptyModel(data);
-    base.rows.items = [
-      { label: '差分 d', cells: d.slice(1) },
-      { label: 'BIT1·Σd', cells: b1.slice(1) },
-      { label: 'BIT2·Σi·d', cells: b2.slice(1) }
-    ];
-    function add(bit, i, x, rid, name) {
+    /* 画布上是三样东西：数组上面一条差分 d，再往上是两棵按 lowbit 摆的方块树 */
+    base.rows.items = [{ label: '差分 d', cells: d.slice(1) }];
+    base.bit.arr = b1.slice(1);
+    base.bit.arr2 = b2.slice(1);
+    function add(bit, i, x, view, name) {
       while (i <= n) {
         var nb = bit[i] + x;
-        E.e('write', { t: ref('rows', rid, i - 1), from: bit[i], to: nb, note: name + '[' + i + '] += ' + x + ' → ' + nb });
+        E.e('write', { t: ref(view, i - 1), from: bit[i], to: nb, note: name + '[' + i + '] += ' + x + ' → ' + nb });
         bit[i] = nb; i += i & -i;
       }
     }
-    function pre(bit, i, rid, name) {
+    function pre(bit, i, view, name) {
       var s = 0;
       while (i > 0) {
-        E.e('read', { t: ref('rows', rid, i - 1), note: name + '[' + i + '] = ' + bit[i] });
+        E.e('read', { t: ref(view, i - 1), note: name + '[' + i + '] = ' + bit[i] });
         s += bit[i]; i -= i & -i;
       }
       return s;
     }
     function sumTo(x, base, sign) {
       if (x <= 0) return 0;
-      var p1 = pre(b1, x, 1, 'BIT1'), p2 = pre(b2, x, 2, 'BIT2');
+      var p1 = pre(b1, x, 'bit', 'BIT1'), p2 = pre(b2, x, 'bit2', 'BIT2');
       var v = (x + 1) * p1 - p2;
       E.line = 14;
       E.e('note', { note: 'sum(1..' + x + ') = (' + x + '+1)·' + p1 + ' − ' + p2 + ' = ' + v });
@@ -125,17 +127,17 @@
     }
     E.mark('build');
     for (var q = 1; q <= n; q++) {
-      add(b1, q, d[q], 1, 'BIT1');
-      if (d[q]) add(b2, q, q * d[q], 2, 'BIT2');
+      add(b1, q, d[q], 'bit', 'BIT1');
+      if (d[q]) add(b2, q, q * d[q], 'bit2', 'BIT2');
     }
 
     E.mark('update');
     function rangeAdd(l, r, x) {
       E.e('write', { t: ref('rows', 0, l - 1), from: d[l], to: d[l] + x, note: 'd[' + l + '] += ' + x + '（区间加只用改两个位置）' });
-      d[l] += x; add(b1, l, x, 1, 'BIT1'); add(b2, l, l * x, 2, 'BIT2');
+      d[l] += x; add(b1, l, x, 'bit', 'BIT1'); add(b2, l, l * x, 'bit2', 'BIT2');
       if (r + 1 <= n) {
         E.e('write', { t: ref('rows', 0, r), from: d[r + 1], to: d[r + 1] - x, note: 'd[' + (r + 1) + '] -= ' + x + '，把影响截断' });
-        d[r + 1] -= x; add(b1, r + 1, -x, 1, 'BIT1'); add(b2, r + 1, -(r + 1) * x, 2, 'BIT2');
+        d[r + 1] -= x; add(b1, r + 1, -x, 'bit', 'BIT1'); add(b2, r + 1, -(r + 1) * x, 'bit2', 'BIT2');
       }
     }
 
@@ -170,14 +172,5 @@
   ALGS['b3.block'] = { run: A.blockRun };
   ALGS['b3.dbit'] = { run: doubleBit };
 
-  /* ---------- 普通莫队放在区间加的关卡里：专门用来看它为什么会失效 ---------- */
-  function moStale(data, ops, lv) {
-    var r = A.moRun(data, ops, lv);
-    r.frames.unshift({
-      k: 'note', line: 0, note: '莫队的 add / del 假设「进出窗口只改一个数」。区间加一来，窗口里每个数同时变了，这个假设就崩了——它只能把数组当成不动的静态问题，算出来的和是加之前的。'
-    });
-    return r;
-  }
-  ALGS['b3.mo'] = { run: moStale };
   ALGS['b4.persist'] = { run: A.persistRun };
 })();

@@ -15,6 +15,8 @@
   /* 前缀和方块阶梯：方块高、行距、顶部给 s0 徽章留的空 */
   var PREF_H = 20, PREF_PITCH = 24, PREF_BADGE = 22;
   var BIT_PITCH = 34, BIT_BOT = 62;
+  /* 差分 + 双 BIT：数组上面先留一条「差分 d」，再往上才是两棵树 */
+  var DBIT_DIFF = 36, DBIT_GAP = 34;
 
   /* ---------------- state ---------------- */
   var S = {
@@ -31,6 +33,7 @@
       case 'tree': if (M.tree.nodes[t.id]) M.tree.nodes[t.id].v = v; break;
       case 'block': if (M.block.blocks[t.id]) M.block.blocks[t.id].v = v; break;
       case 'bit': M.bit.arr[t.id] = v; break;
+      case 'bit2': if (M.bit.arr2) M.bit.arr2[t.id] = v; break;
       case 'rows': if (M.rows.items[t.id]) M.rows.items[t.id].cells[t.c] = v; break;
       case 'st': if (M.st && M.st.tab[t.id]) M.st.tab[t.id][t.c] = v; break;
       case 'ptr': break;
@@ -136,6 +139,10 @@
     }
     if (st === 'blocks') return { h: 46, gap: 0 };
     if (st === 'bit') return { h: 62 + (bitLevels(n) - 1) * BIT_PITCH, gap: 0 };
+    if (st === 'dbit') {
+      var LB = bitLevels(n) - 1;
+      return { h: BIT_BOT + DBIT_DIFF + LB * BIT_PITCH + DBIT_GAP + 26 + LB * BIT_PITCH, gap: 0 };
+    }
     if (st === 'rows') {
       var k = (M && M.rows && M.rows.items && M.rows.items.length) || 2;
       var it0 = M && M.rows && M.rows.items && M.rows.items[0];
@@ -478,7 +485,7 @@
       el.style.width = nodeW + 'px';
       el.appendChild(h('div', 'v', fmt(nd.v)));
       el.appendChild(h('div', 'rg', '[' + (nd.l + 1) + ',' + (nd.r + 1) + ']'));
-      if (nd.tag) el.appendChild(h('span', 'tag', '+' + nd.tag));
+      if (nd.tag) el.appendChild(h('span', 'tag', (nd.tag > 0 ? '+' : '') + nd.tag));
       /* 版本号的锚点就是根：旧版本与新版本各一个，挂在节点头上 */
       if (nd.p == null && T.vers) el.appendChild(h('span', 'vtag', 'v' + (nd.born || 0)));
       var k = hl['tree:' + id];
@@ -557,14 +564,30 @@
     var B = M.bit; if (!B) return;
     var n = B.arr.length, hl = hlMap(frame);
     var svg = s('svg', { 'class': 'edges' });
+    /* 每个 b[i] 都往原数组伸一根竖线：它管的那一段的最后一个元素正下方就是 a[i]，
+       中间那几层不会挡住这根线（比它低层的方块都盖不到 i 这一格） */
+    for (var bi = 0; bi < n; bi++) {
+      var lb = bitLow(bi + 1), lk = Math.floor(Math.log(lb) / Math.LN2);
+      var bx = L.x0 + (bi + 0.5) * L.cw, by = bitRow(lk, L) + 26;
+      if (L.arrY - by > 2) {
+        svg.appendChild(s('path', {
+          d: 'M' + bx + ' ' + L.arrY + 'L' + bx + ' ' + by,
+          'class': 'edge bitlink' + ((hl['array:' + bi] || hl['bit:' + bi]) ? ' live' : '')
+        }));
+      }
+    }
     for (var i = 0; i < n; i++) {
       var j = i + bitLow(i + 1);                /* 0 基下标：b[i+1] 的父节点是 b[i+1+lowbit] */
       if (j < i || j >= n || j === i) continue;
       var kb = Math.floor(Math.log(bitLow(i + 1)) / Math.LN2);
-      var x1 = L.x0 + (i + 0.5) * L.cw, x2 = L.x0 + (j + 0.5) * L.cw;
-      var y1 = bitRow(kb, L), y2 = bitRow(kb + 1, L) + 26;
+      var kp = Math.floor(Math.log(bitLow(j + 1)) / Math.LN2);   /* 父节点可能隔好几层（b3 → b4 跳两层） */
+      var low = bitLow(i + 1);
+      var x1 = L.x0 + (i + 1 - low + low / 2) * L.cw;            /* 子方块顶边中点 */
+      var x2 = L.x0 + (j + 1 - bitLow(j + 1) + bitLow(j + 1) / 2) * L.cw;
+      var y1 = bitRow(kb, L), y2 = bitRow(kp, L) + 26;
+      var my = (y1 + y2) / 2;
       svg.appendChild(s('path', {
-        d: 'M' + x1 + ' ' + y1 + 'C' + x1 + ' ' + (y1 - 18) + ' ' + x2 + ' ' + (y2 + 18) + ' ' + x2 + ' ' + y2,
+        d: 'M' + x1 + ' ' + y1 + 'C' + x1 + ' ' + my + ' ' + x2 + ' ' + my + ' ' + x2 + ' ' + y2,
         'class': 'edge' + (hl['bit:' + i] ? ' live' : '')
       }));
     }
@@ -586,6 +609,108 @@
       var kk = hl['bit:' + q]; if (kk) cell.classList.add(kk);
       layer.appendChild(cell);
     }
+  }
+
+  /* 差分 + 双 BIT：数组 → 差分 d 一条 → BIT1（Σd）→ BIT2（Σi·d），两棵树都按 lowbit 分层摆 */
+  function renderDbit(M, L, frame, layer, pm) {
+    var B = M.bit;
+    if (!B || !B.arr2) { renderBit(M, L, frame, layer, pm); return; }
+    var n = B.arr.length, hl = hlMap(frame);
+    var LB = bitLevels(n) - 1;
+    function row1(k) { return L.arrY - BIT_BOT - DBIT_DIFF - k * BIT_PITCH; }
+    var top1 = row1(LB);
+    function row2(k) { return top1 - DBIT_GAP - 26 - k * BIT_PITCH; }
+    var diffY = L.arrY - DBIT_DIFF + 8;       /* 差分条顶边，高 20 */
+    var svg = s('svg', { 'class': 'edges' });
+    var i, low, k, x1, x2, y1, y2, j, my;
+
+    /* 数组 → 差分条：一根短竖线 */
+    for (i = 0; i < n; i++) {
+      x1 = L.x0 + (i + 0.5) * L.cw;
+      svg.appendChild(s('path', {
+        d: 'M' + x1 + ' ' + L.arrY + 'L' + x1 + ' ' + (diffY + 20),
+        'class': 'edge bitlink' + ((hl['array:' + i] || hl['rows:0:' + i]) ? ' live' : '')
+      }));
+    }
+    /* 差分条 → BIT1 的每个 b[i]（同样只连自己那一格，中间层挡不住） */
+    for (i = 0; i < n; i++) {
+      low = bitLow(i + 1); k = Math.floor(Math.log(low) / Math.LN2);
+      x1 = L.x0 + (i + 0.5) * L.cw;
+      y1 = row1(k) + 26;
+      if (diffY - y1 > 2) {
+        svg.appendChild(s('path', {
+          d: 'M' + x1 + ' ' + diffY + 'L' + x1 + ' ' + y1,
+          'class': 'edge bitlink' + ((hl['rows:0:' + i] || hl['bit:' + i]) ? ' live' : '')
+        }));
+      }
+    }
+    /* 两棵树的父子连线：父节点可能隔好几层，层号按父节点自己的 lowbit 算 */
+    function treeEdges(arr, rowFn, view) {
+      for (var q = 0; q < n; q++) {
+        var jj = q + bitLow(q + 1);
+        if (jj >= n || jj === q) continue;
+        var lb = bitLow(q + 1), lk = Math.floor(Math.log(lb) / Math.LN2);
+        var lp = bitLow(jj + 1), pk = Math.floor(Math.log(lp) / Math.LN2);
+        var sx = L.x0 + (q + 1 - lb + lb / 2) * L.cw;
+        var ex = L.x0 + (jj + 1 - lp + lp / 2) * L.cw;
+        var sy = rowFn(lk), ey = rowFn(pk) + 26, mm = (sy + ey) / 2;
+        svg.appendChild(s('path', {
+          d: 'M' + sx + ' ' + sy + 'C' + sx + ' ' + mm + ' ' + ex + ' ' + mm + ' ' + ex + ' ' + ey,
+          'class': 'edge' + (hl[view + ':' + q] ? ' live' : '')
+        }));
+      }
+    }
+    treeEdges(B.arr, row1, 'bit');
+    treeEdges(B.arr2, row2, 'bit2');
+    layer.appendChild(svg);
+
+    /* 差分条：小格子，从数组直接看出来 d[i] = a[i] − a[i-1] */
+    var D = (M.rows && M.rows.items && M.rows.items[0] && M.rows.items[0].cells) || [];
+    for (i = 0; i < n; i++) {
+      var dc = h('div', 'cell dcell');
+      dc.style.left = (L.x0 + i * L.cw + 2) + 'px';
+      dc.style.width = Math.max(10, L.cw - 4) + 'px';
+      dc.style.top = diffY + 'px';
+      dc.style.height = '20px';
+      dc.title = 'd' + (i + 1) + ' = a[' + (i + 1) + ']' + (i ? ' − a[' + i + ']' : '') + ' = ' + fmt(D[i]);
+      var dix = h('span', 'ix', 'd' + (i + 1)); dix.style.fontSize = '8px';
+      var dvv = h('span', 'val', D[i] == null ? '' : fmt(D[i])); dvv.style.fontSize = '11px';
+      if (L.cw < 40) dix.style.display = 'none';
+      dc.appendChild(dix); dc.appendChild(dvv);
+      var dk = hl['rows:0:' + i]; if (dk) dc.classList.add(dk);
+      if (pm && pm['rows:0:' + i]) dc.classList.add('path');
+      layer.appendChild(dc);
+    }
+    /* 两棵树的方块 + 左上角贴个名字，免得两排方块分不清谁是谁 */
+    function squares(arr, rowFn, view, cls, lab) {
+      for (var q = 0; q < n; q++) {
+        var lb = bitLow(q + 1), kk = Math.floor(Math.log(lb) / Math.LN2);
+        var w = Math.max(10, lb * L.cw - 4);
+        var cell = h('div', 'cell bitc' + (cls ? ' ' + cls : ''));
+        cell.style.left = (L.x0 + (q + 1 - lb) * L.cw + 2) + 'px';
+        cell.style.width = w + 'px';
+        cell.style.top = rowFn(kk) + 'px';
+        cell.style.height = '26px';
+        cell.title = lab + (q + 1) + ' 管 a[' + (q + 2 - lb) + '..' + (q + 1) + ']';
+        var ix = h('span', 'ix', lab + (q + 1)); ix.style.fontSize = '8px';
+        var vv = h('span', 'val', fmt(arr[q])); vv.style.fontSize = '11.5px';
+        if (w < 40) ix.style.display = 'none';
+        cell.appendChild(ix); cell.appendChild(vv);
+        if (pm && pm[view + ':' + q]) cell.classList.add('path');
+        var kk2 = hl[view + ':' + q]; if (kk2) cell.classList.add(kk2);
+        layer.appendChild(cell);
+      }
+    }
+    squares(B.arr, row1, 'bit', '', 'b');
+    squares(B.arr2, row2, 'bit2', 'alt', 'c');
+    var tag = h('div', 'treetag', 'BIT2 · Σ i·d[i]');
+    tag.style.top = (row2(LB) - 16) + 'px';
+    tag.style.left = L.x0 + 'px';
+    layer.appendChild(tag);
+    var tag1 = h('div', 'treetag', 'BIT1 · Σ d[i]');
+    tag1.style.top = (row1(LB) - 16) + 'px';
+    tag1.style.left = L.x0 + 'px';
+    layer.appendChild(tag1);
   }
 
   /* 前缀和的 s[i] 管 a[1..i]：条带宽 i 格，n 大了抽稀只画一部分，高亮的那几格一定画 */
@@ -912,6 +1037,7 @@
     if (st === 'tree') renderTree(M, L, frame, struct, pm);
     else if (st === 'blocks') renderBlocks(M, L, frame, struct, pm);
     else if (st === 'bit') renderBit(M, L, frame, struct, pm);
+    else if (st === 'dbit') renderDbit(M, L, frame, struct, pm);
     else if (st === 'rows') renderRows(M, L, frame, struct, pm);
     else if (st === 'st') renderSt(M, L, frame, struct, pm);
     else if (st === 'moblk') renderMoblk(M, L, frame, struct, pm);
@@ -1531,7 +1657,7 @@
   }
 
   /* ---------------- 操作队列 ---------------- */
-  var OFFLINE = { 'a1.mo': 1, 'a2.mo': 1, 'b1.mo': 1, 'b2.mo': 1, 'b3.mo': 1 };
+  var OFFLINE = { 'a1.mo': 1, 'a2.mo': 1, 'b1.mo': 1, 'b2.mo': 1 };
 
   function isOffline() { var ac = curAlgo(); return !!(ac && OFFLINE[ac.key]); }
 
@@ -2265,18 +2391,45 @@
       host.appendChild(bar);
     }
     var zr = bar.querySelector('#zoom'), zv = bar.querySelector('#zoomv');
-    function setZoom(v) {
+    function setZoom(v, anchor) {
       v = Math.max(50, Math.min(200, Math.round(v)));
+      var changed = (v / 100) !== S.zoom;
       S.zoom = v / 100;
       zr.value = String(v);
       if (zv) zv.textContent = v + '%';
+      if (!changed) return;
       render();
       centerOnArray();
+      /* 滚轮缩放：把光标底下那一点钉住，不要让它跑掉 */
+      if (anchor) {
+        var cv0 = document.getElementById('canvas');
+        if (cv0) {
+          cv0.scrollLeft = anchor.rx * cv0.scrollWidth - anchor.dx;
+          cv0.scrollTop = anchor.ry * cv0.scrollHeight - anchor.dy;
+        }
+      }
     }
     zr.addEventListener('input', function () { setZoom(+zr.value); });
     var zi = bar.querySelector('#zin'), zo = bar.querySelector('#zout');
     if (zi) zi.addEventListener('click', function () { setZoom((+zr.value) + 10); });
     if (zo) zo.addEventListener('click', function () { setZoom((+zr.value) - 10); });
+    /* 鼠标在画布上滚轮即缩放（以光标为中心），触控板双指捏合也走这里 */
+    var cvz = document.getElementById('canvas');
+    if (cvz && !cvz.__wheelZoom) {
+      cvz.__wheelZoom = true;
+      cvz.addEventListener('wheel', function (e) {
+        if (!e.deltaY) return;
+        e.preventDefault();
+        var rc = cvz.getBoundingClientRect();
+        var dx = e.clientX - rc.left, dy = e.clientY - rc.top;
+        var a = {
+          rx: (cvz.scrollLeft + dx) / Math.max(1, cvz.scrollWidth),
+          ry: (cvz.scrollTop + dy) / Math.max(1, cvz.scrollHeight),
+          dx: dx, dy: dy
+        };
+        setZoom((+zr.value) + (e.deltaY < 0 ? 10 : -10), a);
+      }, { passive: false });
+    }
   }
 
   function state_init(data, ops) {
