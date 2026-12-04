@@ -61,11 +61,13 @@
     E.mark('query');
     function query(l, r) {
       var res = op.id;
+      if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始，碰到整段覆盖就加上去' });
       function go(u, nl, nr) {
         if (l <= nl && nr <= r) {
           E.line = 3;
           E.e('enter', { t: ref('tree', u), note: '整段覆盖 ' + rng(nl, nr) + '，直接取 ' + val[u] });
           res = op.comb(res, val[u]);
+          if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res });
           if (nl === nr) E.e('read', { t: ref('array', nl), v: data[nl], note: '读数组 a[' + (nl + 1) + ']' , line: 3});
           return;
         }
@@ -169,11 +171,14 @@
     }
     function query(ql, qr) {
       var res = op.id;
+      if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始，碰到整段覆盖就加上去' });
       function go(u, nl, nr) {
         if (ql <= nl && nr <= qr) {
           E.line = 12;
           E.e('enter', { t: ref('tree', u), note: '整段覆盖 ' + rng(nl, nr) + '，取 ' + val[u] + (tag[u] ? '（含标记 +' + tag[u] + '）' : '') });
-          res = op.comb(res, val[u]); return;
+          res = op.comb(res, val[u]);
+          if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res });
+          return;
         }
         push(u, nl, nr);
         E.line = 14;
@@ -256,13 +261,14 @@
     E.mark('query');
     function query(ql, qr) {
       var res = lv.opKey === 'sum' ? 0 : -Infinity, i = ql;
-      while (i <= qr && i % B !== 0) { pushBlock(bidx(i)); E.e('read', { t: ref('array', i), note: '左端散块逐个看 a[' + (i + 1) + ']' }); res = op.comb(res, data[i]); i++; }
+      if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始，一块一块加上去' });
+      while (i <= qr && i % B !== 0) { pushBlock(bidx(i)); E.e('read', { t: ref('array', i), note: '左端散块逐个看 a[' + (i + 1) + ']' }); res = op.comb(res, data[i]); if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res }); i++; }
       while (i + B - 1 <= qr) {
         var bi = bidx(i);
         E.e('read', { t: ref('block', bi), note: '整块 B' + (bi + 1) + ' 直接取 ' + blocks[bi].v });
-        res = op.comb(res, blocks[bi].v); i += B;
+        res = op.comb(res, blocks[bi].v); if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res }); i += B;
       }
-      while (i <= qr) { pushBlock(bidx(i)); E.e('read', { t: ref('array', i), note: '右端散块 a[' + (i + 1) + ']' }); res = op.comb(res, data[i]); i++; }
+      while (i <= qr) { pushBlock(bidx(i)); E.e('read', { t: ref('array', i), note: '右端散块 a[' + (i + 1) + ']' }); res = op.comb(res, data[i]); if (lv.opKey === 'sum') E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res }); i++; }
       return res;
     }
     E.mark('update');
@@ -314,28 +320,29 @@
     var E = new Emit();
     var n = data.length;
     E.dom(0, n - 1);
-    var lc = [], rc = [], val = [], born = [], cnt = 0, ver = 0, roots = [];
+    var lc = [], rc = [], val = [], born = [], cnt = 0, ver = 1, roots = [];
     /* id 必须在外层先分配：节点是后序出生的，父节点当时还不存在，
        以前一律传 p:null，于是每建一个节点就被当成新根，整棵树来回重挂 */
     function mkNode(u, l, r, v, p, L, R, b) {
       lc[u] = L; rc[u] = R; val[u] = v; born[u] = b;
       E.line = 1;
-      E.e('create', { t: ref('tree', u), l: l, r: r, v: v, p: p, lc: L, rc: R, ver: b, note: b === 0 ? '建 v0 的节点 ' + rng(l, r) : '复制并改写节点 ' + rng(l, r) });
+      E.e('create', { t: ref('tree', u), l: l, r: r, v: v, p: p, lc: L, rc: R, ver: b, note: b === 1 ? '建 v1 的节点 ' + rng(l, r) : '复制并改写节点 ' + rng(l, r) });
       return u;
     }
     E.mark('build');
     function build(l, r, p) {
       var u = cnt++;
-      if (l === r) return mkNode(u, l, r, data[l], p, -1, -1, 0);
+      if (l === r) return mkNode(u, l, r, data[l], p, -1, -1, 1);
       var m = (l + r) >> 1;
       var L = build(l, m, u), R = build(m + 1, r, u);
-      return mkNode(u, l, r, op.comb(val[L], val[R]), p, L, R, 0);
+      return mkNode(u, l, r, op.comb(val[L], val[R]), p, L, R, 1);
     }
-    roots[0] = build(0, n - 1, null);
+    roots[1] = build(0, n - 1, null);
     /* 修父指针：create 时 p 未知，重建一遍 */
     var base = emptyModel(data);
     base.tree.vers = 1;
-    base.tree.roots[0] = roots[0];
+    base.tree.roots[1] = roots[1];
+    base.tree.active = 1;   /* 建树阶段以 v1 为当前版本：节点一个个出生都能看见 */
 
     E.mark('update');
     function update(prevRoot, i, nv, verId) {
@@ -380,16 +387,16 @@
         E.mark('update');
         E.e('note', { note: '单点改 → 生成新版本 v' + (ver + 1) + '（旧版本一个节点都不动）', opd: true });
         ver++;
-        var fromVer = o.ver == null ? ver - 1 : o.ver;
-        E.e('chain', { v: ver, from: fromVer, note: '开新链：旧版本节点原地不动，新节点并排落在同一条路径上' });
-        roots[ver] = update(roots[fromVer], o.l - 1, o.x, ver);
+        E.e('chain', { v: ver, from: ver - 1, note: '开新链：旧版本节点原地不动，新节点并排落在同一条路径上' });
+        roots[ver] = update(roots[ver - 1], o.l - 1, o.x, ver);
         E.e('ver', { v: ver, note: '切到版本 v' + ver + '，新节点只有 log n 个' });
       } else if (o.kind === 'query' && o.k == null) {
         E.mark('query');
         if (o.k != null) { E.e('note', { note: '第 ' + o.k + ' 小要按值域建树，这棵按位置建的可持久化线段树答不了；切到「主席树」' }); return; }
-        E.e('chain', { v: null });
-        E.e('note', { note: '查询 ' + rng(o.l - 1, o.r - 1) + '（在版本 v' + ver + ' 上）', opd: true });
-        var a = query(roots[ver], o.l - 1, o.r - 1);
+        var qv = o.ver == null ? ver : o.ver;
+        if (roots[qv] == null) { E.e('note', { note: '版本 v' + qv + ' 还不存在，这条查询先跳过' }); return; }
+        E.e('note', { note: '查询 ' + rng(o.l - 1, o.r - 1) + '（在版本 v' + qv + ' 上' + (qv === ver ? '，最新版本' : '，翻的旧版本') + '）', opd: true });
+        var a = query(roots[qv], o.l - 1, o.r - 1);
         E.e('answer', { v: a, note: '答案 = ' + a });
       }
     });
@@ -415,12 +422,12 @@
     }
     function build0(l, r, p) {
       var u = cnt++;
-      if (l === r) return mkNode(u, l, r, 0, p, -1, -1, 0);
+      if (l === r) return mkNode(u, l, r, 0, p, -1, -1, 1);
       var mid2 = (l + r) >> 1;
       var L0 = build0(l, mid2, u), R0 = build0(mid2 + 1, r, u);
-      return mkNode(u, l, r, 0, p, L0, R0, 0);
+      return mkNode(u, l, r, 0, p, L0, R0, 1);
     }
-    roots[0] = build0(0, m - 1, null);
+    roots[1] = build0(0, m - 1, null);
     /* 逐个插入，每个数生成一个新版本 */
     /* 简化：用递归版重新实现插入，保证父节点正确 */
     function ins(prev, pos, ver) {
@@ -435,21 +442,21 @@
       return go(prev, 0, m - 1, null);
     }
     for (var i = 1; i <= data.length; i++) {
-      E.e('chain', { v: i, from: i - 1, note: '插入一个数就开一条新链：只有 log m 个节点是新的，其余共享' });
-      roots[i] = ins(roots[i - 1], rank(data[i - 1]), i);
-      E.e('ver', { v: i, note: '插入 a[' + i + '] = ' + data[i - 1] + ' → 前缀版本 v' + i });
+      E.e('chain', { v: i + 1, from: i, note: '插入一个数就开一条新链：只有 log m 个节点是新的，其余共享' });
+      roots[i + 1] = ins(roots[i], rank(data[i - 1]), i + 1);
+      E.e('ver', { v: i + 1, note: '插入 a[' + i + '] = ' + data[i - 1] + ' → 前缀版本 v' + (i + 1) });
     }
     var base = emptyModel(uniq);
     base.tree.vers = 1;
-    base.tree.roots[0] = roots[0];
+    base.tree.roots[1] = roots[1];
     base.axis = 'value';
-    base.tree.active = 0;   /* 预处理阶段以 v0 为当前版本：节点一个个出生都能看见 */
+    base.tree.active = 1;   /* 预处理阶段以 v1 为当前版本：节点一个个出生都能看见 */
 
     E.mark('query');
     function kth(l, r, k) {
-      var a = roots[l - 1], b = roots[r], nl = 0, nr = m - 1;
+      var a = roots[l], b = roots[r + 1], nl = 0, nr = m - 1;   /* 版本 x = 前 x−1 个数 */
       E.line = 6;
-      E.e('ver', { v: r, note: '看前缀版本 v' + r + ' 与前缀版本 v' + (l - 1) + ' 的差' });
+      E.e('ver', { v: r + 1, note: '看前缀版本 v' + (r + 1) + ' 与前缀版本 v' + l + ' 的差' });
       while (nl < nr) {
         var mid = (nl + nr) >> 1;
         E.line = 7;
@@ -536,10 +543,12 @@
       }
       var res = 0, i = l;
       E.line = 5;
+      E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始：和不能重叠，只能一段一段拼' });
       while (i <= r) {
         var kk = Math.floor(Math.log2(r - i + 1));
         E.e('read', { t: ref('st', kk, i), note: '和不能重叠，只能挑一段正好装进去：取 len=' + (1 << kk) + ' 的值 ' + tab[kk][i] });
         res += tab[kk][i]; i += (1 << kk);
+        E.e('var', { name: 'sum', v: res, note: '目前和 = ' + res });
       }
       return res;
     }

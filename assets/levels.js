@@ -157,12 +157,12 @@
       opKey: 'max', op2: '最大值',
       cmds: ['point', 'query', 'kth'],
       data: [3, 1, 4, 1, 5, 9, 2, 6],
-      preset: [{ kind: 'point', l: 3, x: 9 }, { kind: 'query', l: 1, r: 8 }, { kind: 'query', l: 2, r: 8, k: 3 }],
+      preset: [{ kind: 'point', l: 3, x: 9 }, { kind: 'query', ver: 2, l: 1, r: 3 }, { kind: 'query', ver: 1, l: 1, r: 3 }, { kind: 'query', l: 2, r: 8, k: 3 }],
       algos: [
     { key: 'a4.persist', struct: 'tree', name: '可持久化线段树', note: '下标域，路径复制' },
     { key: 'a4.chair', struct: 'tree', name: '主席树', note: '值域，前缀版本相减' }
   ],
-      question: { op: 'm x y 单点修改 / q l r k 第 k 小', input: 'a[1..n]，多个版本', output: '某版本的最大值 / 区间第 k 小' },
+      question: { op: 'm x y 单点修改 / q x l r 查第 x 个版本 / q l r k 第 k 小', input: 'a[1..n]，多个版本', output: '某版本的最大值 / 区间第 k 小' },
       explains: [
         { text: '单点改只碰根到叶子的一条链，复制这条链上的 log n 个节点就够了。', to: 'update' },
         { text: '没被碰到的子树直接指向旧版本的节点（虚线），新旧版本共享它们。', to: 'update' },
@@ -348,11 +348,11 @@
       opKey: 'sum', op2: '区间和',
       cmds: ['query', 'point'],
       data: [3, 1, 4, 1, 5, 9, 2, 6],
-      preset: [{ kind: 'point', l: 3, x: 9 }, { kind: 'query', l: 1, r: 8 }, { kind: 'point', l: 5, x: 0 }, { kind: 'query', l: 2, r: 6 }],
+      preset: [{ kind: 'point', l: 3, x: 9 }, { kind: 'query', ver: 2, l: 1, r: 8 }, { kind: 'point', l: 5, x: 0 }, { kind: 'query', ver: 1, l: 2, r: 6 }],
       algos: [
     { key: 'b4.persist', struct: 'tree', name: '可持久化线段树', note: 'comb 换成 +' }
   ],
-      question: { op: 'm x y 单点修改', input: 'a[1..n]，多个版本', output: '某版本上的区间和' },
+      question: { op: 'm x y 单点修改 / q x l r 查第 x 个版本', input: 'a[1..n]，多个版本', output: '某版本上的区间和' },
       explains: [
         { text: '路径复制、共享子树、标记永久化，三件事一个都不用改。', to: 'update' },
         { text: '只有合并方式变了：max(a,b) 变成 a+b。', to: 'query' },
@@ -431,7 +431,8 @@
       demo: {"d":[8,3,6,1,7,2],"ops":["m 3,9","q 1,6"],"s":[["update","一次修改只复制一条链，其余节点和旧版本共用。"],["query","新版本有了新根，旧版本原封不动还在。"],["answer","不 pushdown、标记永久化，历史版本才不会被污染。"]]},
       code: ['update(prev, i, x):', '  u = 复制(prev)   ← 只有这条链上的节点是新的', '  if 叶子: mx[u] = x; return u', '  if i ≤ mid: lc[u] = update(lc[prev], i, x)', '  else:       rc[u] = update(rc[prev], i, x)', '  mx[u] = max(mx[lc[u]], mx[rc[u]])   ← 绝不 pushdown', '  return u', '', 'query(u, l, r, ql, qr): 完全覆盖返回 mx[u] + 祖先 tag 之和'],
       cmds: ['point', 'query'],
-      cx: ['O(n log n) 建 v0', 'O(log n) 每版本']
+      vers: 1,
+      cx: ['O(n log n) 建 v1', 'O(log n) 每版本']
     },
     'a4.chair': {
       demo: {"d":[8,3,6,1,7,2],"ops":["q 1,6,3"],"s":[["build","主席树 = 可持久化线段树，但下标域换成值域。"],["query","第 i 个版本 = 前 i 个数各插一次，节点记的是个数。"],["answer","比较两个版本左儿子的个数差，决定往左还是往右。"]]},
@@ -508,6 +509,7 @@
     'b4.persist': {
       demo: {"d":[8,3,6,1,7,2],"ops":["m 3,9","q 1,6"],"s":[["update","可持久化线段树维护和：每次修改复制一条链。"],["query","根数组里放着每个版本的入口，随便回到哪一版。"],["answer","这就是 B 树上的版本维。"]]},
       code: ['update(prev, i, x):', '  u = 复制(prev)', '  if 叶子: sum[u] = x; return u', '  if i ≤ mid: lc[u] = update(lc[prev], i, x)', '  else:       rc[u] = update(rc[prev], i, x)', '  sum[u] = sum[lc[u]] + sum[rc[u]]', '  return u', '', 'query(u, l, r, ql, qr): 完全覆盖返回 sum[u]'],
+      vers: 1,
       cx: ['O(n log n)', 'O(log n)']
     }
   };
@@ -519,6 +521,7 @@
         if (m.code) a.code = m.code;
         if (m.cx) a.cx = m.cx;
         if (m.cmds) a.cmds = m.cmds;
+        if (m.vers) a.vers = m.vers;
         if (m.demo) a.demo = m.demo;
       });
     });

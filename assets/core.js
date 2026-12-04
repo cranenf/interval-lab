@@ -12,6 +12,9 @@
   function $(sel) { return document.querySelector(sel); }
   function fmt(v) { return (v === -Infinity) ? '-inf' : (v === Infinity ? '+inf' : String(v)); }
 
+  /* 前缀和方块阶梯：方块高、行距、顶部给 s0 徽章留的空 */
+  var PREF_H = 20, PREF_PITCH = 24, PREF_BADGE = 22;
+
   /* ---------------- state ---------------- */
   var S = {
     lv: null, ai: 0, base: null, frames: [], cur: 0,
@@ -108,14 +111,16 @@
     /* 莫队的分块条紧贴数组上方，指针徽章和变量芯片依次上移，三层不打架 */
     var varLift = st0 === 'moblk' ? 142 : 92;
     var ptrLift = 30;
-    var sh = info.h + (arrLike && hasVar ? varLift : 0) + (arrLike && hasPtr ? ptrLift : 0);
+    /* 变量芯片（当前最大值 / 当前和）要留一条空：数组类贴数组上方，结构类放在结构顶上 */
+    var sh = info.h + (arrLike && hasVar ? varLift : (hasVar ? 48 : 0)) + (arrLike && hasPtr ? ptrLift : 0);
     var arrY = Math.round((H - (sh + gap + arrH)) / 2) + sh + gap;
     var lo = sh + gap + 6, hi = H - arrH - 8;
     arrY = Math.max(lo, Math.min(arrY, Math.max(lo, hi)));
+    var stTop0 = Math.max(6, arrY - gap - info.h);
     return {
       W: W, H: H, n: n, cw: cw, x0: x0, arrH: arrH, arrY: arrY, hudW: hudW,
       top: 12, bottom: arrY - 14, st: st0, gap: gap, varLift: varLift, ptrLift: ptrLift,
-      stTop: Math.max(6, arrY - gap - info.h), rowH: info.rowH || 46
+      stTop: stTop0, chipY: Math.max(6, stTop0 - 46), rowH: info.rowH || 46
     };
   }
 
@@ -132,6 +137,12 @@
     if (st === 'bit') return { h: 62, gap: 0 };
     if (st === 'rows') {
       var k = (M && M.rows && M.rows.items && M.rows.items.length) || 2;
+      var it0 = M && M.rows && M.rows.items && M.rows.items[0];
+      if (it0 && it0.span) {
+        /* 方块阶梯：顶上 s0 徽章、下面每 24px 一块，最矮那块贴着数组 */
+        var cnt0 = Math.ceil(n / prefStep(n));
+        return { h: PREF_BADGE + (cnt0 - 1) * PREF_PITCH + PREF_H, span: true };
+      }
       return { h: k * 32 };
     }
     if (st === 'st') {
@@ -339,6 +350,42 @@
     return d;
   }
 
+  /* 「当前最大值」盒子贴着树放，但树形一变它就离得远：允许按住拖到顺手的位置，
+     位置按「关卡.算法」记在 S.hudPos 上，换算法自动复位；双击复位 */
+  function hudKey() { var ac = curAlgo(); return (S.lv ? S.lv.id : '') + '.' + (ac ? ac.key : ''); }
+
+  function bindHudDrag(hud, L) {
+    var ac = curAlgo();
+    hud.title = '按住拖动，把它摆到顺手的位置（双击复位）';
+    hud.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      var zx = (S.zoom && S.zoom > 0) ? S.zoom : 1;
+      var sx = ev.clientX, sy = ev.clientY;
+      var l0 = parseFloat(hud.style.left) || 0, t0 = parseFloat(hud.style.top) || 0;
+      hud.classList.add('dragging');
+      function mv(e) {
+        var nl = l0 + (e.clientX - sx) / zx, nt = t0 + (e.clientY - sy) / zx;
+        nl = Math.max(-24, Math.min(L.W - 34, nl));
+        nt = Math.max(-14, Math.min(L.H - 34, nt));
+        hud.style.left = nl + 'px'; hud.style.top = nt + 'px';
+        S.hudPos = { key: hudKey(), left: nl, top: nt };
+      }
+      function up() {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        hud.classList.remove('dragging');
+      }
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    });
+    hud.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      S.hudPos = null;
+      render();
+    });
+  }
+
   function renderTree(M, L, frame, layer, pm) {
     S.hudShown = false;
     var T = M.tree, act = T.active || 0, root = T.root;
@@ -452,13 +499,18 @@
       S.hudShown = true;
       var hudLab = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优' }[(S.lv && S.lv.opKey) || 'max'] || '当前值';
       var hud = h('div', 'treehud');
-      hud.style.left = (L.W - L.hudW - 2) + 'px';
-      hud.style.top = Math.max(L.stTop - 8, 6) + 'px';
+      var hp = (S.hudPos && S.hudPos.key === hudKey()) ? S.hudPos : null;
+      hud.style.left = (hp ? hp.left : (L.W - L.hudW - 2)) + 'px';
+      hud.style.top = (hp ? hp.top : Math.max(L.stTop - 8, 6)) + 'px';
       hud.style.width = (L.hudW - 18) + 'px';
+      var hk = (S.lv && S.lv.opKey) || 'max';
+      var hlive = (M.vars && M.vars[hk] != null) ? M.vars[hk] : null;
+      var hval = hlive != null ? hlive : M.answer;
       hud.appendChild(h('div', 'hud-k', hudLab));
-      hud.appendChild(h('div', 'hud-v', M.answer == null ? '—' : fmt(M.answer)));
-      hud.appendChild(h('div', 'hud-s', M.answer == null ? '查询结束才填上' : ('已算出的' + (S.lv.op2 || '答案'))));
+      hud.appendChild(h('div', 'hud-v', hval == null ? '—' : fmt(hval)));
+      hud.appendChild(h('div', 'hud-s', hlive != null ? '正在累加' : (M.answer == null ? '查询结束才填上' : ('已算出的' + (S.lv.op2 || '答案')))));
       layer.appendChild(hud);
+      bindHudDrag(hud, L);
     }
   }
 
@@ -518,8 +570,13 @@
     }
   }
 
+  /* 前缀和的 s[i] 管 a[1..i]：条带宽 i 格，n 大了抽稀只画一部分，高亮的那几格一定画 */
+  function prefStep(n) { return n <= 8 ? 1 : (n <= 16 ? 2 : Math.ceil(n / 8)); }
+
   function renderRows(M, L, frame, layer, pm) {
     var R = M.rows; if (!R) return;
+    /* 前缀和：不是格子行，而是「宽度 = 管几个数」的方块阶梯 */
+    if (R.items[0] && R.items[0].span) { renderPrefix(M, L, frame, layer, pm); return; }
     var hl = hlMap(frame);
     var box = h('div', 'rows');
     box.style.top = (L.stTop + 2) + 'px';
@@ -540,6 +597,37 @@
       box.appendChild(row);
     });
     layer.appendChild(box);
+  }
+
+  /* 前缀和：s[i] 方块的宽度 = 它管几个数组格（i 格），左端全部对齐数组左端，
+     短的在下、长的在上，逐行叠成楼梯——和 ST 表一样，一眼能看出它管多长 */
+  function renderPrefix(M, L, frame, layer, pm) {
+    var it = M.rows.items[0], hl = hlMap(frame);
+    var step = prefStep(L.n), marks = {};
+    for (var mi = 1; mi <= L.n; mi += step) marks[mi] = true;
+    for (var mj = 0; mj < it.cells.length; mj++) if (hl['rows:0:' + mj] || hl['rows:0']) marks[mj] = true;
+    var ids = Object.keys(marks).map(Number).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+    /* 底边贴着数组上方，长的往上长；高度由 structBox 预留，这里只负责排 */
+    ids.forEach(function (i, ord) {
+      var val = it.cells[i];
+      var w = Math.max(26, i * L.cw - 4);
+      var el = h('div', 'pnode' + (val == null ? ' empty' : ''));
+      el.style.left = (L.x0 + 2) + 'px';
+      el.style.top = (L.stTop + PREF_BADGE + (ids.length - 1 - ord) * PREF_PITCH) + 'px';
+      el.style.width = w + 'px';
+      el.appendChild(h('b', null, val == null ? '—' : fmt(val)));
+      if (w >= 56) el.appendChild(h('span', 'prg', '1..' + i));
+      if (pm && (pm['rows:0:' + i] || pm['rows:0'])) el.classList.add('path');
+      var k = hl['rows:0:' + i] || hl['rows:0']; if (k) el.classList.add(k);
+      layer.appendChild(el);
+    });
+    /* s0 = 0 不管任何元素：单独一枚小徽章放在最上面，被读到时会亮 */
+    var bg = h('div', 'pbadge', 's0 = 0 · 空前缀，不管元素');
+    bg.style.left = (L.x0 + 2) + 'px';
+    bg.style.top = (L.stTop + 2) + 'px';
+    if (pm && (pm['rows:0:0'] || pm['rows:0'])) bg.classList.add('path');
+    var bhk = hl['rows:0:0'] || hl['rows:0']; if (bhk) bg.classList.add(bhk);
+    layer.appendChild(bg);
   }
 
   /* ST 表：第 k 行的每一格管 2^k 个数，格子宽度就是它管的范围宽度，直接压在原数组上方 */
@@ -581,7 +669,7 @@
 
   function opText(o) {
     if (!o || o.err) return '';
-    if (o.kind === 'query') return '查询 [' + o.l + ',' + o.r + ']' + (o.k != null ? ' · 第 ' + o.k + ' 小' : '');
+    if (o.kind === 'query') return '查询 ' + (o.ver != null ? 'v' + o.ver + ' ' : '') + '[' + o.l + ',' + o.r + ']' + (o.k != null ? ' · 第 ' + o.k + ' 小' : '');
     if (o.kind === 'point') return '单点改 a[' + o.l + '] = ' + o.x;
     return '区间加 [' + o.l + ',' + o.r + '] ' + (o.x >= 0 ? '+' : '') + o.x;
   }
@@ -676,8 +764,57 @@
     box.style.left = Math.round(c) + 'px';
   }
 
+  function varsKey() { return hudKey(); }
+
+  /* 变量芯片（当前和 / 当前最大值）也能拖：位置按「关卡.算法」记，双击复位 */
+  function placeOrPin(box, L) {
+    var vp = (S.varsPos && S.varsPos.key === varsKey()) ? S.varsPos : null;
+    if (vp) { box.style.left = vp.left + 'px'; box.style.top = vp.top + 'px'; }
+    else placeVars(box, L);
+    bindVarsDrag(box, L);
+  }
+
+  function bindVarsDrag(box, L) {
+    box.title = '按住拖动，放到顺手的位置（双击复位）';
+    box.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      var zx = (S.zoom && S.zoom > 0) ? S.zoom : 1;
+      var sx = ev.clientX, sy = ev.clientY;
+      var l0 = parseFloat(box.style.left) || 0, t0 = parseFloat(box.style.top) || 0;
+      box.classList.add('dragging');
+      function mv(e) {
+        var nl = l0 + (e.clientX - sx) / zx, nt = t0 + (e.clientY - sy) / zx;
+        nl = Math.max(24, Math.min(L.W - 24, nl));
+        nt = Math.max(-10, Math.min(L.H - 26, nt));
+        box.style.left = nl + 'px'; box.style.top = nt + 'px';
+        S.varsPos = { key: varsKey(), left: nl, top: nt };
+      }
+      function up() {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        box.classList.remove('dragging');
+      }
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    });
+    box.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      S.varsPos = null;
+      render();
+    });
+  }
+
+  function varsTop(L) {
+    var arrLike = L.st === 'array' || L.st === 'moblk';
+    if (!arrLike) return L.chipY != null ? L.chipY : Math.max(6, L.stTop - 46);
+    return Math.max(L.top + 6, L.arrY - (L.varLift || 92));
+  }
+
   function renderVars(M) {
     S.varsShown = false;
+    /* 树页右边已经有「当前和 / 当前最大值」读数盒，再挂一枚芯片就是同一个数显示两遍 */
+    if (S.hudShown) return;
     var ks = Object.keys(M.vars || {});
     if (!ks.length) {
       /* 建表 / 起始帧还没产生变量时也占位，保证数组不乱跳 */
@@ -686,20 +823,20 @@
       if (!ks.length) return;
       var L0 = layout(M);
       var box0 = h('div', 'vars');
-      box0.style.top = Math.max(L0.top + 6, L0.arrY - (L0.varLift || 92)) + 'px';
+      box0.style.top = varsTop(L0) + 'px';
       var LAB0 = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优', ans: '答案' };
       var chip0 = h('div', 'vchip idle');
       chip0.appendChild(h('span', 'vk', LAB0[ks[0]] || ks[0]));
       chip0.appendChild(h('b', null, '—'));
       box0.appendChild(chip0);
       $('#canvas').appendChild(box0);
-      placeVars(box0, L0);
+      placeOrPin(box0, L0);
       S.varBox = box0; S.varL = L0; S.varsShown = true;
       return;
     }
     var L = layout(M);
     var box = h('div', 'vars');
-    box.style.top = Math.max(L.top + 6, L.arrY - (L.varLift || 92)) + 'px';
+    box.style.top = varsTop(L) + 'px';
     var LAB = { max: '当前最大值', min: '当前最小值', sum: '当前和', best: '当前最优', ans: '答案' };
     ks.forEach(function (k) {
       var chip = h('div', 'vchip');
@@ -714,7 +851,7 @@
       box.appendChild(aci);
     }
     $('#canvas').appendChild(box);
-    placeVars(box, L);
+    placeOrPin(box, L);
     S.varBox = box; S.varL = L; S.varsShown = true;
   }
 
@@ -742,7 +879,7 @@
     if (!canvas.__varsScroll) {
       canvas.__varsScroll = true;
       canvas.addEventListener('scroll', function () {
-        if (S.varBox && S.varL) placeVars(S.varBox, S.varL);
+        if (S.varBox && S.varL && !(S.varsPos && S.varsPos.key === varsKey())) placeVars(S.varBox, S.varL);
       }, { passive: true });
     }
     clear(canvas);
@@ -784,7 +921,7 @@
     if (canvas.scrollLeft !== scL) canvas.scrollLeft = scL;
     if (canvas.scrollTop !== scT) canvas.scrollTop = scT;
     /* clear 期间滚动被夹回 0，变量芯片是照夹回去之后的位置摆的，这里补一次 */
-    if (S.varBox && S.varL) placeVars(S.varBox, S.varL);
+    if (S.varBox && S.varL && !(S.varsPos && S.varsPos.key === varsKey())) placeVars(S.varBox, S.varL);
   }
 
 
@@ -1205,7 +1342,7 @@
 
   var EXAMPLES = { query: 'q l r', point: 'm x y', add: 'm l r x', kth: 'q l r k' };
 
-  function parseCmd(raw, n, allowed) {
+  function parseCmd(raw, n, allowed, vers) {
     var t = String(raw).trim().replace(/，/g, ',').replace(/\s+/g, ' ');
     if (!t) return null;
     var m = t.match(/^([^\s,]+)[\s,]+(.*)$/);
@@ -1215,11 +1352,20 @@
     var isQ = /^(q|query|查|查询|查询区间|询问|ask)$/.test(H);
     var isM = /^(m|mod|modify|改|修改|单点修改|设|set|点改|point|p|加|区间加法|add|a)$/.test(H);
     if (!isQ && !isM) return { err: '无法识别指令「' + head + '」——查询用 q l r，修改用 m x y 或 m l r x' };
+    /* 有版本的树（可持久化）：三参数查询 = 版本 + 区间 */
+    if (isQ && vers && nums.length === 3) {
+      for (var z0 = 0; z0 < 3; z0++) if (!isFinite(nums[z0])) return { err: '参数必须是整数' };
+      var qv0 = nums[0], vl0 = nums[1], vr0 = nums[2];
+      if (!(qv0 >= 1)) return { err: '版本号从 1 开始：q x l r，x 是第几个版本' };
+      if (!(vl0 >= 1 && vr0 <= n && vl0 <= vr0)) return { err: '区间应为 1 ≤ l ≤ r ≤ ' + n };
+      if (allowed.indexOf('query') < 0) return { err: '当前算法不支持查询（q x l r）' };
+      return { kind: 'query', ver: qv0, l: vl0, r: vr0 };
+    }
     if (!nums.length) return { err: (isQ ? '查询' : '修改') + '后面要跟参数：' + (isQ ? 'q l r' : 'm x y / m l r x') };
     for (var z = 0; z < nums.length; z++) if (!isFinite(nums[z])) return { err: '参数必须是整数' };
-    if (isQ && nums.length > 3) return { err: '参数太多：查询是 q l r，第 k 小是 q l r k' };
+    if (isQ && nums.length > 3) return { err: '参数太多：查询是 q l r，带版本是 q x l r，第 k 小是 q l r k' };
     if (isM && nums.length > 3) return { err: '参数太多：修改是 m x y 或 m l r x' };
-    if (isQ && nums.length < 2) return { err: '参数不足：查询写成 q l r' };
+    if (isQ && nums.length < 2) return { err: '参数不足：查询写成 q l r' + (vers ? '，带版本是 q x l r' : '') };
 
     var kind = isQ ? (nums.length >= 3 ? 'kth' : 'query') : (nums.length >= 3 ? 'add' : 'point');
 
@@ -1270,8 +1416,9 @@
     var box = document.getElementById('fmt'); if (!box) return; clear(box);
     var allowed = curAlgo().cmds || lv.cmds || ['query'];
     var narrow = !!curAlgo().cmds;
+    var vers = !!curAlgo().vers;
     var defs = [
-      { k: 'query', sample: 'q 2,8', desc: '求 a[l..r] 的' + (lv.op2 || '答案') },
+      { k: 'query', sample: vers ? 'q 1,2,8' : 'q 2,8', desc: vers ? '在版本 1 上求 a[l..r] 的' + (lv.op2 || '答案') : '求 a[l..r] 的' + (lv.op2 || '答案') },
       { k: 'point', sample: 'm 4,7', desc: '把 a[4] 改成 7' },
       { k: 'add', sample: 'm 2,5,3', desc: '把 a[2..5] 每项加 3' },
       { k: 'kth', sample: 'q 2,8,3', desc: '区间内第 3 小的数' }
@@ -1285,7 +1432,9 @@
       line.appendChild(document.createTextNode('  ' + d.desc + (ok ? '' : (narrow ? '（这个算法不支持）' : '（本关不支持）'))));
       box.appendChild(line);
     });
-    var tip = h('div', 'tiny', 'q = 查询，m = 修改；参数 2 个是区间/单点，3 个是第 k 小/区间加；下标 1 起、含两端。可以写多行，一行一条');
+    var tip = h('div', 'tiny', vers
+      ? 'q x l r = 在版本 x 上问 a[l..r]；版本 1 是最初那棵树，每写一条 m 就多一个版本。只写 q l r 就是问最新版本。m x y 是单点改，下标 1 起、含两端'
+      : 'q = 查询，m = 修改；参数 2 个是区间/单点，3 个是第 k 小/区间加；下标 1 起、含两端。可以写多行，一行一条');
     box.appendChild(tip);
   }
 
@@ -1370,7 +1519,7 @@
 
   function opCmd(o) {
     if (!o) return '';
-    if (o.kind === 'query') return 'q ' + o.l + ' ' + o.r + (o.k != null ? ' ' + o.k : '');
+    if (o.kind === 'query') return 'q ' + (o.ver != null ? o.ver + ' ' : '') + o.l + ' ' + o.r + (o.k != null ? ' ' + o.k : '');
     if (o.kind === 'point') return 'm ' + o.l + ' ' + o.x;
     return 'm ' + o.l + ' ' + o.r + ' ' + o.x;
   }
@@ -1462,11 +1611,17 @@
     var n = S.live.data.length;
     var ac = curAlgo();
     var allowed = ac.cmds || S.lv.cmds || ['query'];
+    var vers = !!ac.vers;
     var lines = (ta ? ta.value : '').split(/\r?\n/);
-    var ops = [], errs = [];
+    var ops = [], errs = [], vcnt = 1;
     lines.forEach(function (line, i) {
       var raw = line.trim(); if (!raw) return;
-      var r = parseCmd(raw, n, allowed);
+      var r = parseCmd(raw, n, allowed, vers);
+      if (r && !r.err) {
+        if (r.ver != null && (r.ver < 1 || r.ver > vcnt)) {
+          r = { err: '版本 v' + r.ver + ' 还不存在：这一行之前只到 v' + vcnt + '（版本 1 是建好的那棵树，每写一条 m 多一个版本）' };
+        } else if (r.kind === 'point') vcnt++;
+      }
       if (r && r.err) errs.push('第 ' + (i + 1) + ' 行「' + raw + '」：' + r.err.replace('本关不支持', ac.cmds ? '当前算法不支持' : '本关不支持'));
       else if (r) ops.push(r);
     });
@@ -1573,7 +1728,14 @@
         var v = S.qans[seg.oi];
         b.appendChild(h('div', 'ansbox' + (v == null ? ' empty' : ''), v == null ? '' : fmt(v)));
       }
-      b.addEventListener('click', function () { qSelTo(i); });
+      b.addEventListener('click', function () {
+        var wasSel = (S.qsel === i);
+        var ranPre = seg.kind === 'pre' && S.preDone;
+        qSelTo(i);
+        /* 已经选中的预处理格再点一次就直接执行：它永远是第一格，点它不该毫无反应。
+           查询格不这样跑：前面没跑完就跳过去，preDone 会和画面状态对不上。 */
+        if (wasSel && !ranPre && seg.kind === 'pre') execSelected();
+      });
       box.appendChild(b);
     });
     var host = cv.parentNode || cv;
@@ -1924,6 +2086,10 @@
     b2: { href: 'scene-range-add.html', short: '改成区间加', title: '单点改 → 整段加' },
     b3: { href: 'scene-persist-b.html', short: '换合并函数', title: '区间加 → 版本' }
   };
+  /* 同一关内换问题时也插一页：at = 插在这一关第 at 个算法之前（a4 的第二个算法是主席树） */
+  var SCENE_MID = {
+    a4: { at: 1, href: 'scene-kth.html', short: '问第 k 小', title: '最大值 → 第 k 小' }
+  };
   function chainList() {
     var out = [];
     CHAIN_ORDER.forEach(function (id) {
@@ -1948,8 +2114,11 @@
     var pg = h('div', 'pager');
     var C = chainList(), pos = chainPos(lv);
     var prev = pos > 0 ? C[pos - 1] : null, next = pos < C.length - 1 ? C[pos + 1] : null;
+    var mid = SCENE_MID[lv.id];
     var fwdGap = (next && next.l !== lv.id) ? (SCENE_GAP[lv.id] || null) : null;
+    if (!fwdGap && mid && next && next.l === lv.id && next.a === mid.at) fwdGap = mid;
     var backGap = (prev && prev.l !== lv.id) ? (SCENE_GAP[prev.l] || null) : null;
+    if (!backGap && mid && S.ai === mid.at) backGap = mid;
     var pa = h('a', 'prev', prev ? '← 上一页' : '← 返回首页');
     pa.href = backGap ? backGap.href : (prev ? 'demo.html?l=' + prev.l + '&a=' + prev.a : 'index.html');
     pa.title = backGap ? ('上一页：问题变了（' + backGap.title + '）') : (prev ? ('上一个：' + prev.lv.short + ' · ' + prev.name) : '回到首页');
@@ -2097,6 +2266,7 @@
     var allowed0 = curAlgo().cmds || S.lv.cmds || ['query'];
     ops = clone(ops).filter(function (o) {
       var kind = o.kind === 'query' ? (o.k != null ? 'kth' : 'query') : o.kind;
+      if (o.ver != null && !curAlgo().vers) return false;
       return allowed0.indexOf(kind) >= 0;
     });
     S.live = { data: data.slice(), ops: ops };

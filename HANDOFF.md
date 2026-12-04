@@ -16,20 +16,24 @@ C:\Users\20401\Documents\deepseek-harness\default-workspace\interval-lab\
   demo.html         1.3K   独立演示页，?l=a1&a=0 指定关卡与算法
   a1.html … a4.html 各 0.8K  A 树四关（骨架，内容全在 levels.js）
   b1.html … b4.html 各 0.8K  B 树四关
+  scene-*.html      8 个「问题变了」过渡页，两关之间一页；scene-kth.html 在 a4 内部（可持久化线段树 → 主席树）
   matrix.html       7.4K   13 个结构 × 6 项能力的适用矩阵
   terms.html        3.2K   七个术语
   about.html        3.1K   关于 / 实现方式 / 刻意不做
   assets/
-    levels.js       35.8K  527 行  八关全部文案、伪代码、复杂度、指令集、预设操作、算法清单 + META 表
-    algs-a.js       34.2K  743 行  A 树算法（含莫队 + 值域分块、带修莫队、主席树）
-    algs-b.js        6.9K  169 行  B 树算法（前缀和、树状数组、双 BIT、b3 莫队反例）
-    core.js         77.7K 1910 行  引擎：帧回放、渲染、操作队列、时间轴、缩放、演示页
-    style.css       46.2K  652 行  设计系统、三栏布局、各视图、缩放与队列方框
+    levels.js       35.9K  530 行  八关全部文案、伪代码、复杂度、指令集、预设操作、算法清单 + META 表
+    algs-a.js       37.6K  789 行  A 树算法（含莫队 + 值域分块、带修莫队、主席树）
+    algs-b.js        6.7K  169 行  B 树算法（前缀和、树状数组、双 BIT、b3 莫队反例）
+    core.js         88.1K 2132 行  引擎：帧回放、渲染、操作队列、时间轴、缩放、演示页
+    style.css       52.9K  748 行  设计系统、三栏布局、各视图、缩放与队列方框、全局进度条
+    progress.js      4.4K  110 行  顶栏下方的两行进度条：上面 26 个算法排成一条，下面 8 关的「问题」；点一段跳到那一站的演示页
   README.md         10.6K   74 行  面向使用者的说明（不是开发文档，改动后请同步）
   HANDOFF.md              本文件
 ```
 
-HTML 骨架统一是：`#topbar` + `.layout > #guide + .stage(#stage-head + #canvas) + #ops` + `#timeline`，脚本顺序固定 `levels.js → algs-a.js → algs-b.js → core.js → Lab.boot('aX')`。
+两关之间的过渡页由 `core.js` 的 `SCENE_GAP` 挂账（按源关卡，双向可翻）；同一关里换问题的过渡页由 `SCENE_MID` 挂账，形如 `{ a4: { at: 1, href: 'scene-kth.html', short: '问第 k 小', title: '最大值 → 第 k 小' } }`，`at` 是「插在这一关第 at 个算法之前」，`buildTop` 里若 `next` 正好是这一关的第 `at` 个、或当前就在第 `at` 个，就把上一页 / 下一页指到这一页。
+
+HTML 骨架统一是：`#topbar` + `.layout > #guide + .stage(#stage-head + #canvas) + #ops` + `#timeline`，脚本顺序固定 `levels.js → progress.js → algs-a.js → algs-b.js → core.js → Lab.boot('aX')`。`progress.js` 只依赖 `LEVELS`，自己去找 `#topbar` 并插在它后面（找不到就插到 body 最前），所以首页这种没有顶栏的页面也能单独引它。
 
 ## 3. 怎么跑、怎么验
 
@@ -49,14 +53,14 @@ ALGS[key].run(data: number[], ops: Op[], lv) => { base: Model, frames: Frame[] }
 
 算法不碰 DOM，只吐帧。界面只做两件事：把帧重放到某个下标得到那一刻的模型状态（`stateAt(idx)`），再按 `ref` 统一寻址画出来。所以时间轴可以任意拖动 —— 拖到哪就从头重放帧。
 
-`Op` 形如 `{kind:'query'|'point'|'add', l, r, x, k}`（第 k 小在 parseCmd 里仍是 `kind:'query'` 且带 `k`）。
+`Op` 形如 `{kind:'query'|'point'|'add', l, r, x, k, ver?}`（第 k 小在 parseCmd 里仍是 `kind:'query'` 且带 `k`）。`ver` 只出现在带 `vers` 标记的算法上（a4.persist / b4.persist）：`q x l r` 解析成 `{kind:'query', ver:x, l, r}`，readQueue 会按 `m` 的条数滚动校验版本号是否存在，`parseCmd(raw, n, allowed, vers)` 靠第 4 个参数分辨三参数查询是「版本 + 区间」还是「区间 + 第 k 小」。
 
 ### 4.2 帧协议（全站唯一的「算法 → 界面」接口）
 
 ```js
 type Ref = { view:'array'|'tree'|'block'|'bit'|'rows'|'st', id:number, c:number }
 type Frame = {
-  k: 'read'|'write'|'enter'|'leave'|'tag'|'branch'|'create'|'share'|'move'|'ptr'|'answer'|'note'|'var'|'ver',
+  k: 'read'|'write'|'enter'|'leave'|'tag'|'branch'|'create'|'share'|'move'|'ptr'|'answer'|'note'|'var'|'ver'|'chain',
   t?: Ref, t2?: Ref, from?, to?, v?, note?: string,
   line?: number,        // 伪代码行号 → 左栏高亮
   m?: 'build'|'query'|'update'|'answer'|'end',  // 演示页分段锚点
@@ -68,6 +72,12 @@ type Frame = {
 
 - **访问次数口径**：`VISIT_KINDS = {read, write, enter, leave, tag, create, share}`，`isVisit(f)` 只认带 `t` 的这几种。时间轴刻度点、`N / M 步`、输出框步数、对比面板都用这同一个口径。`note / answer / var / ptr / focus` 不计步。
 - **可重复贡献**：ST 表区间最大值允许两段重叠，区间和不允许 —— 这是 A/B 两棵树的关键对照点，别把两边写成一样。
+- **「当前最大值」盒子**（树形结构右侧那栏）：`renderTree` 画完后调 `bindHudDrag`，按住即可拖动（指针位移除以 `S.zoom` 换成内容坐标），位置存在 `S.hudPos={key,left,top}`，key 是 `关卡id.算法key`，换算法自动复位；双击清掉 `S.hudPos` 回默认位。CSS 里 `.treehud{pointer-events:auto;cursor:grab}`。
+- **数组上方的「当前和 / 当前最大值」芯片也能拖**：`renderVars` 走 `placeOrPin(box, L)`——有匹配的 `S.varsPos` 就钉在记录的 left/top，否则回落 `placeVars` 的自动居中。`bindVarsDrag(box, L)` 用 pointerdown 拖（位移除以 `S.zoom` 换成内容坐标，clamp left∈[24, L.W-24]、top∈[-10, L.H-26]），实时写 `S.varsPos = { key: varsKey(), left, top }`，`varsKey()` 就是 `hudKey()`（`关卡id.算法key`，实测 b1.st 页是 `'b1.b1.st'`）；双击清掉 `S.varsPos` 再 `render()` 复位。**两处 `placeVars` 调用（canvas 的 scroll 监听、render 尾部）都必须带 `!(S.varsPos && S.varsPos.key === varsKey())`**，否则每帧重新居中会把拖好的位置拽回去。`.vars` 本来是 `pointer-events:none`，芯片上必须补 `pointer-events:auto;cursor:grab` 才拖得动。
+- **同一个读数只显示一处**：`renderVars` 一进门就 `if (S.hudShown) return;`——树形结构（分块外的线段树 / ST 之外的树）右边已经有 `.treehud` 读数盒，再挂一枚芯片就是同一个「当前和」显示两遍（静态区间和的线段树页就是这么被指出来的）。树页的读数盒改读运行变量：`var hk = (S.lv && S.lv.opKey) || 'max'; var hlive = (M.vars && M.vars[hk] != null) ? M.vars[hk] : null;`，有 `hlive` 时显示它、副标题写「正在累加」，没有才回落到 `M.answer`（「已算出的答案」/「查询结束才填上」），这样删掉芯片之后树页的「当前和」仍然是逐帧实时跳的。非树结构（前缀和 / ST 表 / 分块 / 树状数组）没有 `.treehud`，芯片照旧。
+- **高亮优先级**：对比模式（`M.chain`）下节点带 `.chainnew`（橙色新链底色），样式表里它排在 `.node.read/.hit/.write` 之后会盖掉高亮，所以后面补了一组 `.node.chainnew.read/.hit/.write/.tagged/.path` 组合规则——查询走过哪些节点必须看得出来。
+- **a4 内部过渡页**（scene-kth.html）：a4 有两个算法（可持久化线段树 → 主席树），中间那页引出「区间第 k 小」，挂 `SCENE_MID.a4 = { at: 1 }`；从 a4?lab=1&a=0 点下一页、或从 a4?lab=1&a=1 点上一页都会落到它。
+- **版本号**（a4 / b4 可持久化）：版本 1 = 预处理建好的那棵树，每一条 `m x y` 生成下一个版本；节点上的 `ver` 字段就是出生版本，根节点用 vtag 显示。帧 `chain {v, from}` 进入「旧版本 + 新链并排」对比模式（`renderTree` 里 `ch` 分支，旧版走 `roots[from]`、新版按 `born===v` 取），**查询不再发 `{v:null}`**，所以开出来的新链会一直留在画面上，直到下一次修改把 `from` 换成上一个版本；返回建树段时自然消失。主席树的 kth 要同时看两个版本，所以它仍然在查询时退出对比模式。
 - **标记永久化**（a4 可持久化线段树）：节点存 `mx`（含自己 tag、不含祖先）与 `tag`，整段覆盖只复制节点并 `mx+=x; tag+=x`，子节点不动；询问累加祖先 tag。原因是 pushdown 会污染共享的旧版本节点。
 
 ### 4.3 段（segment）模型 —— 操作队列的基础
@@ -141,6 +151,8 @@ S.onUntil  // 播放到段尾的回调
 - **离线算法**：`moRun` / `moMod` 开头补一条「离线：先排序…只是重排队列，不碰数组」的 note，让预处理段成立；`chairRun` 的 `ops.forEach` 开头加 `E.cur = oi`（否则 opd 回退会把段号对错，答案和命令行对不上）。
 - **区间最大值 + 莫队**：`max` 不能像 `sum` 那样直接减（删掉的正好是最大值时，一个变量就卡住），所以 `moRun` 维护一张值域计数表 `cnt[v]` + `blkCnt[b]`，add/del O(1)、取最大值从最高非空块往下扫 O(√V)。值域范围按数据动态算（旧实现写死 `V=101`，数据超过 100 就会算错）。这一站因此改名为「莫队 + 值域分块」，画布上贴着数组的是位置块，上面一排是**按值画的计数节点**（上面是数、下面是出现次数；减到 0 节点消失，0→1 冒出新节点，删除最大值时从高往低找第一个还有数的节点）。
 - **预设过滤**：`state_init` 先按当前算法 `cmds` 过滤 preset（例如主席树不再带 `m x y`）。
+- **前缀和的控制范围方块**（b1.prefix）：`prefixRun` 的 `base.rows.items[0]` 带 `span:true`、`cells` 先填一列 `null`（预处理前 s[] 是空的）。`renderRows` 一进门就判断 `if (R.items[0] && R.items[0].span) { renderPrefix(...); return; }`，旧的行内 `.rng` 小字与 `.prefband` 条带代码已整段删除。`renderPrefix` 每个下标画一枚 `div.pnode`：`left = L.x0 + 2`、`width = Math.max(26, i * L.cw - 4)`（块有多宽就管多少个数，右端正好对齐 a[i] 的右边界）、`top = L.stTop + PREF_BADGE + (ids.length - 1 - ord) * PREF_PITCH`，最短的在最下面贴着数组、逐行叠成楼梯；宽度 ≥56 时块内右侧补 `<span class="prg">1..i</span>`。`s0` 是单独的 `.pbadge`（`顶部 = L.stTop + 2`），因为空前缀不覆盖任何元素。常量 `PREF_H = 20, PREF_PITCH = 24, PREF_BADGE = 22` 定义在 `core.js` 顶部 `fmt` 之后（漏写会直接 `ReferenceError` 让整页渲染中断）。`structBox` 的 rows span 分支必须是 `PREF_BADGE + (cnt0 - 1) * PREF_PITCH + PREF_H`（cnt0 = ceil(n / prefStep(n))），原来写 `k * 46` 会把阶梯压到数组上。**别改成量 `box.offsetTop/offsetHeight`**：`renderRows` 是在 `canvas.appendChild(struct)` 之前调用的，那时结构还没挂进文档，测出来全是 0。抽稀用 `prefStep(n)`（≤8 → 1、≤16 → 2、否则 ceil(n/8)），被高亮的格子强制补画；状态类 empty / path / read / write / hit 直接由 `hl['rows:0:' + i]` 叠上去。
+- **队列方框点第二次就执行**（只对「预处理」）：`renderQueue` 的点击回调是 `var wasSel = (S.qsel === i), ranPre = seg.kind === 'pre' && S.preDone; qSelTo(i); if (wasSel && !ranPre && seg.kind === 'pre') execSelected();`。预处理默认就是选中态（`qsel = 0`、`cur = -1`），只靠 qSelTo 点它毫无反应。查询格不这么干——前面没跑完就跳过去会让 `preDone` 和画面状态对不上。
 
 ## 7. 已知取舍与踩过的坑（改之前先看这里）
 

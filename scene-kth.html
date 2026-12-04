@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问题变了 · 区间操作实验室</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="scene-body">
+
+<div id="topbar" class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>区间操作实验室</a>
+  <div class="pager">
+    <a class="prev" href="demo.html?l=a4&a=0" title="上一页：版本 · 可持久化 · 可持久化线段树">← 上一页</a>
+    <a class="primary" href="a4.html?lab=1&a=1" title="下一个：版本 · 可持久化 · 主席树">下一页 · 主席树 →</a>
+  </div>
+  <div class="topright">
+    <div class="crumb">第 4 关 · 版本 · 可持久化</div>
+  </div>
+</div>
+
+<main class="intro">
+  <section class="scene on" id="sceneKth">
+    <div class="scene-inner">
+      <div class="kicker">第 4 关 · 第 2 个算法</div>
+      <h1>再换一个问题：<br>第 k 小是谁？</h1>
+      <p class="lead">数组还是不动，可问题从「a[l..r] 的<b>最大值</b>」变成了「a[l..r] 里<b>第 k 小的数</b>」。<br>最大值只要盯住一个数，第 k 小却要摸清整段的<b>分布</b>。</p>
+
+      <div class="strip">
+        <div class="cells">
+          <div class="scell"><span class="sv">76</span><span class="si">1</span></div>
+          <div class="scell up"><span class="sv">88</span><span class="si">2</span></div>
+          <div class="scell up"><span class="sv">91</span><span class="si">3</span></div>
+          <div class="scell up"><span class="sv">84</span><span class="si">4</span></div>
+          <div class="scell up"><span class="sv">79</span><span class="si">5</span></div>
+          <div class="scell"><span class="sv">95</span><span class="si">6</span></div>
+          <div class="scell"><span class="sv">88</span><span class="si">7</span></div>
+          <div class="scell"><span class="sv">82</span><span class="si">8</span></div>
+          <div class="bracket"><span>查询第 2–5 班 · 第 2 小</span></div>
+
+        </div>
+        <div class="cap">第 2 小 = 84 —— 不是「取大取小」，是「数一数」</div>
+      </div>
+
+      <p class="lead small">把<b>下标域</b>换成<b>值域</b>：第 i 个版本 = 前 i 个数各插一次，节点记这段值域里有<b>几个数</b>。问 [l, r] 取版本 r 减版本 l−1，一路看左儿子的个数差够不够 k —— O(log V)。问第 k 大就把左右反过来走。</p>
+
+      <table class="cmp-tab">
+        <thead>
+          <tr><th>做法</th><th>一次询问</th><th>预处理</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>把这一段排序</td><td>O(n log n)</td><td>无</td></tr>
+          <tr><td>值域计数 + 扫一遍</td><td>O(V)</td><td>O(n)</td></tr>
+          <tr><td class="hl">主席树（前缀版本相减）</td><td class="hl">O(log V)</td><td class="hl">O(n log V)</td></tr>
+        </tbody>
+      </table>
+
+      <div class="scene-actions">
+        <a class="bigbtn" href="a4.html?lab=1&a=1">把下标域换成值域<span class="arw">→</span></a>
+        <a class="linkbtn" href="demo.html?l=a4&a=0">← 回到上一页：可持久化线段树</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

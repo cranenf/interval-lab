@@ -12,7 +12,10 @@
     var s = [0];
     for (var i = 0; i < n; i++) s.push(s[i] + data[i]);
     var base = emptyModel(data);
-    base.rows.items = [{ label: '前缀和 s', cells: s.slice() }];
+    /* 一开始 s[] 还没算出来：格子留空，预处理那条才看得见「一格一格填」 */
+    var blankS = [];
+    for (var z = 0; z <= n; z++) blankS.push(null);
+    base.rows.items = [{ label: '前缀和 s', cells: blankS, span: true }];
     E.mark('build');
     for (var k = 0; k <= n; k++) E.e('write', { t: ref('rows', 0, k), from: k ? 0 : null, to: s[k], note: k ? 's[' + k + '] = s[' + (k - 1) + '] + a[' + k + '] = ' + s[k] : 's[0] = 0' });
 
@@ -21,9 +24,12 @@
       if (o.kind !== 'query') return;
       E.line = 2;
       E.e('note', { note: '查询 ' + '[' + o.l + ',' + o.r + ']：两行前缀和相减', opd: true });
+      E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始：先取 s[r]' });
       E.e('read', { t: ref('rows', 0, o.r), note: 's[' + o.r + '] = ' + s[o.r] + '，管的是 1..' + o.r });
+      E.e('var', { name: 'sum', v: s[o.r], note: '目前和 = s[' + o.r + '] = ' + s[o.r] });
       E.e('read', { t: ref('rows', 0, o.l - 1), note: 's[' + (o.l - 1) + '] = ' + s[o.l - 1] + '，管的是 1..' + (o.l - 1) });
       var a = s[o.r] - s[o.l - 1];
+      E.e('var', { name: 'sum', v: a, note: '减去多余的 s[' + (o.l - 1) + '] = ' + s[o.l - 1] + '，目前和 = ' + a });
       E.e('answer', { v: a, note: '答案 = ' + s[o.r] + ' − ' + s[o.l - 1] + ' = ' + a + '（O(1)）' });
     });
     return { base: base, frames: E.frames };
@@ -44,12 +50,13 @@
         bit[i] = nb; i += i & -i;
       }
     }
-    function pre(i) {
+    function pre(i, base, sign) {
       var s = 0;
       while (i > 0) {
         E.line = 10;
         E.e('read', { t: ref('bit', i - 1), note: 'b[' + i + '] = ' + bit[i] + '，管辖的是 ' + (i - (i & -i) + 1) + '..' + i });
         s += bit[i]; i -= i & -i;
+        E.e('var', { name: 'sum', v: base + sign * s, note: '目前和 = ' + (base + sign * s) });
       }
       return s;
     }
@@ -61,8 +68,12 @@
     ops.forEach(function (o, oi) {
       if (o.kind === 'query') {
         E.e('note', { note: '查询 [' + o.l + ',' + o.r + '] = prefix(' + o.r + ') − prefix(' + (o.l - 1) + ')', opd: true });
-        var sr = pre(o.r), sl = pre(o.l - 1);
+        E.e('var', { name: 'sum', v: 0, note: '先算 prefix(r)：从 0 开始加' });
+        var sr = pre(o.r, 0, 1);
+        E.e('var', { name: 'sum', v: sr, note: 'prefix(' + o.r + ') = ' + sr + '，接着减掉 prefix(l-1)' });
+        var sl = pre(o.l - 1, sr, -1);
         var a = sr - sl;
+        E.e('var', { name: 'sum', v: a, note: '减去 prefix(' + (o.l - 1) + ') = ' + sl + '，目前和 = ' + a });
         E.e('answer', { v: a, note: '答案 = ' + sr + ' − ' + sl + ' = ' + a });
       } else if (o.kind === 'point') {
         E.e('note', { note: '单点改 a[' + o.l + '] = ' + o.x + '：只有 lowbit 链上的 b 会变', opd: true });
@@ -103,12 +114,13 @@
       }
       return s;
     }
-    function sumTo(x) {
+    function sumTo(x, base, sign) {
       if (x <= 0) return 0;
       var p1 = pre(b1, x, 1, 'BIT1'), p2 = pre(b2, x, 2, 'BIT2');
       var v = (x + 1) * p1 - p2;
       E.line = 14;
       E.e('note', { note: 'sum(1..' + x + ') = (' + x + '+1)·' + p1 + ' − ' + p2 + ' = ' + v });
+      E.e('var', { name: 'sum', v: base + sign * v, note: '目前和 = ' + (base + sign * v) });
       return v;
     }
     E.mark('build');
@@ -134,7 +146,10 @@
         rangeAdd(o.l, o.r, o.x);
       } else if (o.kind === 'query') {
         E.e('note', { note: '查询 [' + o.l + ',' + o.r + ']', opd: true });
-        var L = sumTo(o.l - 1), R = sumTo(o.r);
+        E.e('var', { name: 'sum', v: 0, note: '当前和从 0 开始：先算 sum(1..r)' });
+        var R = sumTo(o.r, 0, 1);
+        E.e('var', { name: 'sum', v: R, note: 'sum(1..' + o.r + ') = ' + R + '，再减掉 sum(1..l-1)' });
+        var L = sumTo(o.l - 1, R, -1);
         var a = R - L;
         E.e('answer', { v: a, note: '答案 = ' + R + ' − ' + L + ' = ' + a });
       }
