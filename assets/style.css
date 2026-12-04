@@ -327,6 +327,19 @@ table.cx tr:last-child td{border-bottom:none}
 .node.narrow .rg{display:none}
 .node.micro .v{font-size:9.5px}
 .node.micro .rg{display:none}
+/* 可持久化：开新链时旧版本（左）与新节点（右）在同一位置并排，颜色区分 */
+.node.cmp{padding:4px 2px 5px}
+.node.cmp .v{font-size:12.5px}
+.node.cmp.micro .v{font-size:9.5px}
+.node.cmp.narrow .rg{display:block;font-size:9px;letter-spacing:-.2px;line-height:1.2}
+.node.cmp.micro .rg{display:none}
+.node.chainnew{border-color:#f0a13d;background:#fffaf1;box-shadow:0 2px 9px rgba(224,138,30,.18)}
+.node.chainnew .v{color:#b45309}
+.node.chainnew .rg{color:#bd8544}
+.node .vtag{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:9.5px;font-weight:700;color:#fff;background:var(--accent);border-radius:20px;padding:0 6px;line-height:15px;white-space:nowrap;box-shadow:0 1px 4px rgba(79,70,229,.35)}
+.node.chainnew .vtag{background:#e08a1e;box-shadow:0 1px 4px rgba(224,138,30,.4)}
+.edge.chain{stroke:#e8921c;stroke-width:2.2}
+.edge.chain.jump{stroke-dasharray:5 4;opacity:.85}
 
 /* 树右边的「最值」模块：和树一起看，不再飘在画布右上角 */
 .treehud{position:absolute;padding:9px 10px 8px;border:1px solid #e2e6f0;border-radius:12px;background:#fff;box-shadow:0 2px 12px rgba(16,24,40,.07);text-align:center;pointer-events:none}

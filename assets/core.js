@@ -66,6 +66,7 @@
         if (f.ptr === 'LR') { M.ptr.L = f.L; M.ptr.R = f.R; }
         else M.ptr[f.ptr] = f.to;
         break;
+      case 'chain': M.chain = (f.v == null) ? null : { v: f.v, from: f.from == null ? f.v - 1 : f.from }; break;
       case 'answer': M.answer = f.v; break;
       case 'var': if (!M.vars) M.vars = {}; M.vars[f.name] = f.v; break;
       case 'note': break;
@@ -341,35 +342,61 @@
   function renderTree(M, L, frame, layer, pm) {
     S.hudShown = false;
     var T = M.tree, act = T.active || 0, root = T.root;
-    var depthMax = 0, ids = [], stack = [];
+    /* 正在开新链时同时摆两棵树：旧版本（左）与新节点（右），同区间并排，一眼看出「复制了哪条链」 */
+    var ch = (M.chain && T.roots[M.chain.from] != null) ? M.chain : null;
+    var depthMax = 0, ids = [], role = {};
+    function take(id, d, r) {
+      if (role[id] != null) return;
+      role[id] = r; ids.push([id, d]);
+      if (d > depthMax) depthMax = d;
+    }
+    function walkFrom(rid, r) {
+      if (rid == null) return;
+      var st = [[rid, 0]];
+      while (st.length) {
+        var it = st.pop(), nd = T.nodes[it[0]];
+        if (!nd) continue;
+        take(it[0], it[1], r);
+        if (nd.l < nd.r) { st.push([childOf(T, nd, 0), it[1] + 1]); st.push([childOf(T, nd, 1), it[1] + 1]); }
+      }
+    }
     if (root == null) {
       /* 根节点是递归最后才出生的。之前不能整棵都不画，
          每建好一个节点就先把它摆到自己的层上，它的两个子节点已经在了，边一起连出来。 */
       for (var nk in T.nodes) {
         var pn = T.nodes[nk];
         if (!pn || (pn.born || 0) !== act) continue;
-        var pd = nodeDepth(T.dom, pn.l, pn.r);
-        ids.push([+nk, pd]);
-        if (pd > depthMax) depthMax = pd;
+        take(+nk, nodeDepth(T.dom, pn.l, pn.r), 'cur');
       }
       if (!ids.length) return;
-    } else {
-      stack = [[root, 0]];
-      while (stack.length) {
-        var it = stack.pop(), nd = T.nodes[it[0]];
-        if (!nd) continue;
-        ids.push([it[0], it[1]]); depthMax = Math.max(depthMax, it[1]);
-        if (nd.l < nd.r) { stack.push([childOf(T, nd, 0), it[1] + 1]); stack.push([childOf(T, nd, 1), it[1] + 1]); }
+    } else if (ch) {
+      walkFrom(T.roots[ch.from], 'old');
+      for (var nk2 in T.nodes) {
+        var qn = T.nodes[nk2];
+        if (!qn || (qn.born || 0) !== ch.v) continue;
+        take(+nk2, nodeDepth(T.dom, qn.l, qn.r), 'new');
       }
+    } else {
+      walkFrom(root, 'cur');
     }
     var top = L.stTop + 17, levelH = L.rowH || 46;
-    var nodeW = Math.min(L.cw * 0.9, 84), nodeH = 38;
+    /* 并排就要求一个位置塞两个盒子：对比模式下节点减半宽，旧的在左、新的在右 */
+    var cmp = !!(ch && ids.some(function (pr) { return role[pr[0]] === 'new'; }));
+    var nodeW = Math.min(L.cw * 0.9, 84);
+    if (cmp) {
+      nodeW = Math.min(Math.max(L.cw * 0.45, 14), 50);
+      /* 一个位置要塞两个盒子：窄到放不下时按 cw 均分，宁可小也不许压到邻格 */
+      if (nodeW * 2 + 6 > L.cw) nodeW = Math.max(12, (L.cw - 6) / 2);
+    }
+    var nodeH = 38;
+    var half = nodeW / 2 + 3;
     var pos = {}, hl = hlMap(frame);
 
     ids.forEach(function (pair) {
       var id = pair[0], d = pair[1], nd = T.nodes[id];
       if (!nd) return;
-      pos[id] = { x: L.x0 + ((nd.l + nd.r + 1) / 2) * L.cw, y: top + d * levelH };
+      var cx = L.x0 + ((nd.l + nd.r + 1) / 2) * L.cw;
+      pos[id] = { x: cmp ? cx + (role[id] === 'new' ? half : -half) : cx, y: top + d * levelH };
     });
 
     /* 边必须画在 <svg> 里才可见：直接 append 到 div 上的 path 不参与渲染，一条线也不会出现 */
@@ -381,9 +408,13 @@
       [0, 1].forEach(function (side) {
         var cid = childOf(T, nd, side), cd = T.nodes[cid];
         if (!cd || !pos[cid]) return;
-        var born = cd.born < act;
+        var cls = 'edge';
+        if (cmp) {
+          /* 新链上的连线换颜色；新节点指向旧版本节点的边改用虚线，表示「直接共享」 */
+          if (role[id] === 'new') cls += role[cid] === 'new' ? ' chain' : ' chain jump';
+        } else if (cd.born < act) cls += ' share';
         /* 直接连两个圆心：节点盒子画在 svg 之上且背景不透明，多出来的那段会被盖住，不会因为节点高度变化留下缝 */
-        var p = s('path', { d: 'M' + pos[id].x + ' ' + pos[id].y + 'L' + pos[cid].x + ' ' + pos[cid].y, 'class': 'edge' + (born ? ' share' : '') });
+        var p = s('path', { d: 'M' + pos[id].x + ' ' + pos[id].y + 'L' + pos[cid].x + ' ' + pos[cid].y, 'class': cls });
         esvg.appendChild(p);
       });
     });
@@ -392,6 +423,7 @@
       var id = pair[0], nd = T.nodes[id];
       if (!nd) return;
       var el = h('div', 'node');
+      if (cmp) el.classList.add('cmp');
       if (nodeW < 46) el.classList.add('narrow');
       if (nodeW < 30) el.classList.add('micro');
       el.style.left = pos[id].x + 'px'; el.style.top = pos[id].y + 'px';
@@ -399,13 +431,18 @@
       el.appendChild(h('div', 'v', fmt(nd.v)));
       el.appendChild(h('div', 'rg', '[' + (nd.l + 1) + ',' + (nd.r + 1) + ']'));
       if (nd.tag) el.appendChild(h('span', 'tag', '+' + nd.tag));
+      /* 版本号的锚点就是根：旧版本与新版本各一个，挂在节点头上 */
+      if (nd.p == null && T.vers) el.appendChild(h('span', 'vtag', 'v' + (nd.born || 0)));
       var k = hl['tree:' + id];
       if (pm && pm['tree:' + id]) el.classList.add('path');
       if (k) el.classList.add(k);
       /* 本版本新造的节点是「活的」，不能和「指向旧版本的共享节点」同色；
          以前两者都加 .shared，切到新版本后整棵树一起变虚，看着像全废了 */
-      if (nd.born === act && act > 0) el.classList.add('fresh');
-      if (nd.born < act) el.classList.add('shared');
+      if (cmp) { if (role[id] === 'new') el.classList.add('chainnew'); }
+      else {
+        if (nd.born === act && act > 0) el.classList.add('fresh');
+        if (nd.born < act) el.classList.add('shared');
+      }
       if (frame && frame.k === 'create' && frame.t && frame.t.view === 'tree' && String(frame.t.id) === String(id)) el.classList.add('born');
       layer.appendChild(el);
     });

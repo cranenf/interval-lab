@@ -334,6 +334,7 @@
     roots[0] = build(0, n - 1, null);
     /* 修父指针：create 时 p 未知，重建一遍 */
     var base = emptyModel(data);
+    base.tree.vers = 1;
     base.tree.roots[0] = roots[0];
 
     E.mark('update');
@@ -379,11 +380,14 @@
         E.mark('update');
         E.e('note', { note: '单点改 → 生成新版本 v' + (ver + 1) + '（旧版本一个节点都不动）', opd: true });
         ver++;
-        roots[ver] = update(roots[o.ver == null ? ver - 1 : o.ver], o.l - 1, o.x, ver);
+        var fromVer = o.ver == null ? ver - 1 : o.ver;
+        E.e('chain', { v: ver, from: fromVer, note: '开新链：旧版本节点原地不动，新节点并排落在同一条路径上' });
+        roots[ver] = update(roots[fromVer], o.l - 1, o.x, ver);
         E.e('ver', { v: ver, note: '切到版本 v' + ver + '，新节点只有 log n 个' });
       } else if (o.kind === 'query' && o.k == null) {
         E.mark('query');
         if (o.k != null) { E.e('note', { note: '第 ' + o.k + ' 小要按值域建树，这棵按位置建的可持久化线段树答不了；切到「主席树」' }); return; }
+        E.e('chain', { v: null });
         E.e('note', { note: '查询 ' + rng(o.l - 1, o.r - 1) + '（在版本 v' + ver + ' 上）', opd: true });
         var a = query(roots[ver], o.l - 1, o.r - 1);
         E.e('answer', { v: a, note: '答案 = ' + a });
@@ -431,10 +435,12 @@
       return go(prev, 0, m - 1, null);
     }
     for (var i = 1; i <= data.length; i++) {
+      E.e('chain', { v: i, from: i - 1, note: '插入一个数就开一条新链：只有 log m 个节点是新的，其余共享' });
       roots[i] = ins(roots[i - 1], rank(data[i - 1]), i);
       E.e('ver', { v: i, note: '插入 a[' + i + '] = ' + data[i - 1] + ' → 前缀版本 v' + i });
     }
     var base = emptyModel(uniq);
+    base.tree.vers = 1;
     base.tree.roots[0] = roots[0];
     base.axis = 'value';
     base.tree.active = 0;   /* 预处理阶段以 v0 为当前版本：节点一个个出生都能看见 */
@@ -461,6 +467,7 @@
         if (o.k == null) { E.e('note', { note: '区间最大值不是主席树的事——它按值域建树，只回答「第 k 小」' }); return; }
         if (o.k != null) {
           E.e('note', { note: '区间 [' + o.l + ',' + o.r + '] 第 ' + o.k + ' 小', opd: true, m: 'query' });
+          E.e('chain', { v: null });
           var a = kth(o.l, o.r, o.k);
           E.e('answer', { v: a, note: '答案 = ' + a });
         }
